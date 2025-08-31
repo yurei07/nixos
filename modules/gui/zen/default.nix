@@ -1,15 +1,19 @@
-{pkgs, inputs, ...}:
+{ inputs, config, lib, pkgs, ... }:
 {
-  imports = [ inputs.zen-browser.packages.${system}.default ];
-  
-  programs.zen-browser = {
+  imports = [
+    inputs.textfox.homeManagerModules.default
+  ];
+
+  textfox = {
     enable = true;
-    
+    profile = "/home/Prizrak/.zen/w9wtn217.Default Profile";
     config = {
-      useQuickCss = true;
-      themeLinks = [
-        "https://refact0r.github.io/system24/build/system24.css"
-      ];
+        # Optional config
     };
+};
+
+  # This block installs Zen-Browser.
+  programs.firefox = {
+    enable = true;
   };
 }
