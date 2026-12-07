@@ -7,63 +7,54 @@
 	];
 
 	home.packages = with pkgs; [
-		# desktop apps
 		calibre
 		foliate
 		libreoffice-qt
 		obsidian
 		telegram-desktop
 		vesktop
+		rnote
 
-		# arduino development
 		arduino-ide
 		arduino-cli
 
-		# media
 		mpv
 		mpvpaper
 		imv
 		feh
 		imagemagick
 
-		# gaming
 		bottles
 		protontricks
-		steam
 		gpu-screen-recorder
 		scrcpy
 		machineInputs.freesm-launcher.packages.${pkgs.stdenv.hostPlatform.system}.default
 
-		# system / cli utils
 		nano
-		wget
 		zip
-		unzip
 		unrar
-		git
 		opencode
 		gh
-		btop
 		gdu
 		dysk
 		lazydocker
 		networkmanager_dmenu
 		pavucontrol
-		pulseaudio # pactl and friends; the server itself is PipeWire
+		pulseaudio
+		android-tools
 		usbutils
 		stress-ng
 		killall
 		libnotify
 		hicolor-icon-theme
-		brightnessctl
 		easyeffects
 		rnnoise-plugin
 		lsp-plugins
 
-		# fun / misc
+		php84Packages.composer
+
 		peaclock
 		mufetch
-		fastfetch
 		cbonsai
 		pipes
 		cava
