@@ -24,7 +24,7 @@ let
         toSpecial = "SUPER + SHIFT + Escape";
         nextWorkspace = "SUPER + Tab";
         overview = "SUPER + A";
-        screenshot = "PRINT";
+        screenshot = "SUPER + SHIFT + P";
         snip = "XF86SelectiveScreenshot";
     };
 

@@ -21,4 +21,9 @@
 	};
 
 	hardware.graphics.enable = true;
+
+	# Games: CPU boost while gaming (programs.gamemode puts the user in its
+	# group) and the on-screen performance overlay.
+	programs.gamemode.enable = true;
+	environment.systemPackages = [ pkgs.mangohud ];
 }

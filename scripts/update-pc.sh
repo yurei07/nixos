@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Update the PC from this laptop: pull the repo there and rebuild its own host.
-# Usage: /etc/nixos/scripts/update-pc.sh   (asks the PC's sudo password once)
-
 set -euo pipefail
 
 host=${NIHIL_PC:-192.168.0.150}
