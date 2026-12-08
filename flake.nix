@@ -8,6 +8,7 @@
 	inputs =
 	{
 		nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+        pi.inputs.nixpkgs.follows = "nixpkgs";
 
 		home-manager =
 		{
