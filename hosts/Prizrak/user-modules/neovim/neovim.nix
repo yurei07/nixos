@@ -134,8 +134,8 @@ in
       # ai (opencode)
       opencode-nvim
 
-      # inline ghost text completions (VS Code Copilot style)
-      codeium-vim
+      # inline ghost text completions
+      supermaven-nvim
     ];
 
     initLua = ''
@@ -427,6 +427,15 @@ in
          })
          vim.keymap.set('n', '<leader>ih', function() vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled()) end, { desc = 'Toggle Inlay Hints' })
 
+         -- supermaven: inline ghost text completions (replaces deprecated codeium-vim).
+         -- Tab accepts a suggestion when visible, otherwise cycles cmp.
+         -- First run: :SupermavenUseFree (or :SupermavenUsePro to activate subscription).
+         require("supermaven-nvim").setup({
+           disable_keymaps = true,
+           ignore_filetypes = { ["neo-tree"] = true, TelescopePrompt = true },
+           log_level = "off",
+         })
+
          local cmp = require('cmp')
          cmp.setup({
            snippet = {
@@ -440,7 +449,18 @@ in
              ['<C-Space>'] = cmp.mapping.complete(),
              ['<C-e>'] = cmp.mapping.abort(),
              ['<CR>'] = cmp.mapping.confirm({ select = true }),
-             ['<Tab>'] = cmp.mapping.select_next_item(),
+             ['<Tab>'] = cmp.mapping(function(fallback)
+               local ok, suggestion = pcall(require, "supermaven-nvim.completion_preview")
+               if ok and suggestion.has_suggestion() then
+                 suggestion.on_accept_suggestion()
+               else
+                 if cmp.visible() then
+                   cmp.select_next_item()
+                 else
+                   fallback()
+                 end
+               end
+             end, { "i", "s" }),
            }),
            sources = cmp.config.sources({
              { name = 'nvim_lsp' },
@@ -450,6 +470,17 @@ in
              { name = 'path' },
            })
          })
+
+         vim.keymap.set("i", "<C-g>", function()
+           local ok, suggestion = pcall(require, "supermaven-nvim.completion_preview")
+           if ok then suggestion.on_dispose_inlay() end
+         end, { silent = true, desc = "Clear Suggestion" })
+         vim.keymap.set("i", "<C-j>", function()
+           local ok, suggestion = pcall(require, "supermaven-nvim.completion_preview")
+           if ok and suggestion.has_suggestion() then
+             suggestion.on_accept_suggestion_word()
+           end
+         end, { silent = true, desc = "Accept Next Word" })
 
          -- debugging
          local dap = require('dap')
@@ -499,12 +530,7 @@ in
          vim.keymap.set("n", "go", function() return require("opencode").operator("@this") end, { expr = true, desc = "Send Range to OpenCode" })
          vim.keymap.set("n", "goo", function() return require("opencode").operator("@this") .. "_" end, { expr = true, desc = "Send Line to OpenCode" })
 
-         -- codeium: ghost text "what to write next" as you type, context-aware across files.
-         -- Tab accepts the suggestion, a plain tab inserts when there is none.
-         vim.g.codeium_idle_delay = 75
-         vim.keymap.set("i", "<M-]>", function() return vim.fn["codeium#CycleOrComplete"]() end, { expr = true, silent = true, desc = "Next Suggestion" })
-         vim.keymap.set("i", "<M-[>", function() return vim.fn["codeium#CycleCompletions"](-1) end, { expr = true, silent = true, desc = "Prev Suggestion" })
-         vim.keymap.set("i", "<C-g>", function() return vim.fn["codeium#Clear"]() end, { expr = true, silent = true, desc = "Clear Suggestion" })
+
     '';
   };
 }
