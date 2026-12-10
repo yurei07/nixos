@@ -2,8 +2,8 @@
 { config, lib, pkgs, theme, machineInputs, ... }:
 {
 	imports = [
-		./user-modules/neovim/neovim.nix
-		./user-modules/fastfetch/fastfetch.nix
+		../common/user-modules/neovim/neovim.nix
+		../common/user-modules/fastfetch/fastfetch.nix
 	];
 
 	home.packages = with pkgs; [
@@ -73,5 +73,5 @@
 		setSessionVariables = true;
 	};
 
-	home.file.".config/mpv".source = ./materials/mpv;
+	home.file.".config/mpv".source = ../common/materials/mpv;
 }
