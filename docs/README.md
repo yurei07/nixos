@@ -41,18 +41,25 @@ The whole system (desktop, terminal, editor and tools) is described in code, so 
 
 ```text
 .
-├── flake.nix                # entry point: NIHIL (vendored) + this machine's modules
-├── flake.lock               # GitHub inputs only; nixpkgs pinned to the running system
+├── flake.nix                # entry point: NIHIL (vendored) + all hosts
+├── flake.lock               # pinned flake inputs
 ├── hosts/
-│   └── Prizrak/             # the machine's own configuration
-│       ├── settings.json    # user, locale, keyboard, monitors, binds, gestures, programs
+│   ├── Prizrak/             # laptop (nixos): eDP-1, nilo, fingerprint
+│   │   ├── settings.json    # user, locale, keyboard, monitors, binds, gestures, programs
+│   │   ├── hardware-configuration.nix
+│   │   ├── local.nix        # machine-only services
+│   │   ├── home.nix         # user packages
+│   │   ├── modules/         # host-specific system modules
+│   │   ├── user-modules/    # Home Manager modules
+│   │   ├── materials/mpv/   # mpv config and shaders
+│   │   └── themes/kanso-zen.nix
+│   └── PC/                  # desktop (pc): DP-1 + HDMI-A-1, NVIDIA
+│       ├── settings.json
 │       ├── hardware-configuration.nix
-│       ├── local.nix        # machine-only services (docker, tailscale, openrgb, ...)
-│       ├── home.nix         # user packages (telegram, steam, opencode, ...)
-│       ├── modules/         # host-specific system modules (arduino, fonts, gpu, laptop, obs)
-│       ├── user-modules/    # Home Manager modules (neovim, fastfetch)
-│       ├── materials/mpv/   # mpv config and shaders
-│       └── themes/kanso-zen.nix
+│       ├── local.nix
+│       ├── home.nix
+│       ├── modules/
+│       └── user-modules/
 ├── nihil/                   # NIHIL itself, vendored via git subtree
 │   ├── modules/             # system modules: settings, locale, binds, cli, ...
 │   ├── home/                # Hyprland, the shell, zsh, sounds
@@ -71,7 +78,7 @@ nihil check            # validate settings.json
 nihil generations      # list generations, rollback with: nihil switch N
 ```
 
-Everything machine-specific lives in `hosts/Prizrak/`: change `settings.json` (or the nix files), rebuild, done. The keys for NIHIL's actions are the machine's own, listed in `settings.json` under `binds`.
+Everything machine-specific lives in `hosts/<name>/` (`Prizrak` = `nixos`, `PC` = `pc`): change `settings.json` (or the nix files), rebuild, done. The keys for NIHIL's actions are the machine's own, listed in `settings.json` under `binds`.
 
 ### UPDATING
 
