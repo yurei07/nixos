@@ -44,28 +44,31 @@ The whole system (desktop, terminal, editor and tools) is described in code, so 
 ├── flake.nix                # entry point: NIHIL (vendored) + all hosts
 ├── flake.lock               # pinned flake inputs
 ├── hosts/
+│   ├── common/              # shared layer for both machines
+│   │   ├── modules/         # base, arduino, fonts, obs
+│   │   ├── user-modules/    # neovim, fastfetch
+│   │   └── materials/       # mpv config, wallpapers
 │   ├── Prizrak/             # laptop (nixos): eDP-1, nilo, fingerprint
 │   │   ├── settings.json    # user, locale, keyboard, monitors, binds, gestures, programs
 │   │   ├── hardware-configuration.nix
 │   │   ├── local.nix        # machine-only services
 │   │   ├── home.nix         # user packages
-│   │   ├── modules/         # host-specific system modules
-│   │   ├── user-modules/    # Home Manager modules
-│   │   ├── materials/mpv/   # mpv config and shaders
+│   │   ├── modules/         # gpu, laptop
 │   │   └── themes/kanso-zen.nix
 │   └── PC/                  # desktop (pc): DP-1 + HDMI-A-1, NVIDIA
 │       ├── settings.json
 │       ├── hardware-configuration.nix
 │       ├── local.nix
 │       ├── home.nix
-│       ├── modules/
-│       └── user-modules/
+│       ├── modules/         # gpu
+│       └── themes -> ../Prizrak/themes
 ├── nihil/                   # NIHIL itself, vendored via git subtree
 │   ├── modules/             # system modules: settings, locale, binds, cli, ...
 │   ├── home/                # Hyprland, the shell, zsh, sounds
 │   ├── greeter/, installer/, wallpapers/, sounds/, docs/
 │   └── ...
-└── docs/                    # this README, LICENSE, assets
+├── scripts/                 # check-hosts.sh, update-pc.sh
+└── docs/                    # this README, HOSTS.md, LICENSE, assets
 ```
 
 <img width="100%" src="assets/divider.svg" alt=""/>
