@@ -25,6 +25,7 @@
 		./home/fastfetch.nix
 		./home/clipboard.nix
 		./home/deck.nix
+        ./home/pi.nix
 	];
 
 	home.stateVersion = "26.05";

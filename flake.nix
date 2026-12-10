@@ -8,8 +8,12 @@
 	inputs =
 	{
 		nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-        pi.inputs.nixpkgs.follows = "nixpkgs";
-
+        
+        pi = 
+        {
+            url = "github:lukasl-dev/pi.nix";
+            inputs.nixpkgs.follows = "nixpkgs";
+        };
 		home-manager =
 		{
 			url = "github:nix-community/home-manager/release-26.05";
