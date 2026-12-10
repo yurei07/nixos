@@ -28,6 +28,7 @@
 	services.flatpak.enable = true;
 	services.usbmuxd.enable = true;
 	services.gnome.gnome-browser-connector.enable = true;
+	services.fwupd.enable = true;
 	services.upower.enable = true;
 	services.fstrim.enable = true;
 
