@@ -20,7 +20,10 @@
 		nvidiaPersistenced = true;
 	};
 
-	hardware.graphics.enable = true;
+	hardware.graphics = {
+		enable = true;
+		enable32Bit = true;
+	};
 
 	# Games: CPU boost while gaming (programs.gamemode puts the user in its
 	# group) and the on-screen performance overlay.
