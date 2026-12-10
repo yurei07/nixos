@@ -27,6 +27,12 @@
 			inputs.nixpkgs.follows = "nixpkgs";
 		};
 
+		nix-index-database =
+		{
+			url = "github:nix-community/nix-index-database";
+			inputs.nixpkgs.follows = "nixpkgs";
+		};
+
 		zen-browser =
 		{
 			url = "github:0xc000022070/zen-browser-flake";
@@ -37,7 +43,7 @@
 		freesm-launcher.url = "github:FreesmTeam/FreesmLauncher";
 	};
 
-	outputs = inputs@{ self, nixpkgs, home-manager, stylix, zen-browser, freesm-launcher, ... }:
+	outputs = inputs@{ self, nixpkgs, home-manager, stylix, nix-index-database, zen-browser, freesm-launcher, ... }:
 	let
 		system = "x86_64-linux";
 
@@ -61,6 +67,7 @@
 					# NIHIL itself, vendored: the same as its flake's nixosModules.default.
 					stylix.nixosModules.stylix
 					home-manager.nixosModules.home-manager
+					nix-index-database.nixosModules.nix-index
 					./nihil/modules
 					{
 						nihil = { inherit settings revision; home = [ (host + "/home.nix") ]; machineDir = "hosts/${baseNameOf host}"; };
