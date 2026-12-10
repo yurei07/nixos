@@ -7,6 +7,7 @@
 
 	programs.nix-ld.enable = true;
 	programs.steam.enable = true;
+	programs.nix-index-database.comma.enable = true;
 
 	virtualisation.docker = {
 		enable = true;
