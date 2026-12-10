@@ -1,7 +1,7 @@
 {inputs, config, ...}:
 {
-    import = [
-        inputs.pi.nixosModules.default
+    imports = [
+        inputs.pi.homeModules.default
     ];
  
   programs.pi.coding-agent = {
