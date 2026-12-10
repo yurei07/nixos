@@ -2,10 +2,10 @@
 { config, lib, pkgs, ... }:
 {
 	imports = [
-		./modules/arduino.nix
-		./modules/fonts.nix
+		../common/modules/arduino.nix
+		../common/modules/fonts.nix
+		../common/modules/obs.nix
 		./modules/gpu.nix
-		./modules/obs.nix
 	];
 
 	services.xserver.xkb.options = "grp:alt_shift_toggle";
