@@ -9,7 +9,7 @@
 		./modules/gpu.nix
 	];
 
-	nihil.extraWallpapers = [ ./wallpapers ];
+	nihil.extraWallpapers = [ ../common/materials/wallpapers ];
 	nihil.extraCleanWallpapers = [ ../../nihil/wallpapers ./wallpapers-clean ];
 
 	services.fwupd.enable = true;
