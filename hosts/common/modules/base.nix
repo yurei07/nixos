@@ -9,6 +9,11 @@
 	programs.steam.enable = true;
 	programs.nix-index-database.comma.enable = true;
 
+	environment.systemPackages = with pkgs; [
+		statix
+		nix-du
+	];
+
 	virtualisation.docker = {
 		enable = true;
 		autoPrune.enable = true;
