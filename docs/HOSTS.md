@@ -5,7 +5,7 @@ Shared layer: `hosts/common/` — system modules (`base`, `arduino`, `fonts`, `o
 ## Common (both hosts)
 - User: `Prizrak`, locale `en_US.UTF-8`, timezone `Europe/Berlin`, keyboard `us,ru` (`grp:alt_shift_toggle`).
 - Base services: Docker (+autoPrune), Tailscale, Zerotierone, Flatpak, usbmuxd, OpenRGB, GNOME browser connector, UPower, SSH.
-- Programs: Steam, nix-ld, comma (nix-index-database), adb/android-tools (package), OBS, Arduino tools/fonts, gamemode/mangohud.
+- Programs: Steam, nix-ld, comma (nix-index-database), nh, direnv (nix-direnv), statix, nix-du, adb/android-tools (package), OBS, Arduino tools/fonts, gamemode/mangohud.
 - Maintenance: fwupd, fstrim, weekly nix GC.
 - Home: shared CLI/GUI baseline (browser/media/utility packages), Neovim, fastfetch, mpv config, wallpapers.
 
