@@ -76,7 +76,7 @@ The whole system (desktop, terminal, editor and tools) is described in code, so 
 ### REBUILDING
 
 ```bash
-nihil rebuild          # build and switch (as sudo)
+nihil rebuild          # build and switch with nh (as sudo)
 nihil check            # validate settings.json
 nihil generations      # list generations, rollback with: nihil switch N
 ```
