@@ -55,7 +55,7 @@ let
     {
         name = "nihil";
         runtimeInputs = [ pkgs.jq pkgs.coreutils pkgs.diffutils pkgs.gawk pkgs.gnused pkgs.gnutar pkgs.curl pkgs.shadow
-            pkgs.util-linux pkgs.openssh pkgs.xkbvalidate config.systemd.package config.nix.package ];
+            pkgs.util-linux pkgs.openssh pkgs.xkbvalidate config.systemd.package config.nix.package pkgs.nh ];
         text = ''
             flake=''${NIHIL_FLAKE:-${flake}}
             # The machine's settings.json: the one whose host.name is this running system's
@@ -276,7 +276,7 @@ let
                     fi
                     override=(--override-input nihil "path:$tree" --no-write-lock-file)
                 fi
-                nixos-rebuild switch --flake "$flake#''${host:-$(hostname)}" "''${override[@]}" "$@" 9>&-
+                nh os switch "$flake" --hostname "''${host:-$(hostname)}" --bypass-root-check "''${override[@]}" "$@" 9>&-
             }
 
             # FILE as whoever asked through sudo: root doesn't follow their links to its own files.
