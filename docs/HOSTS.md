@@ -20,3 +20,6 @@ Shared layer: `hosts/common/` — system modules (`base`, `arduino`, `fonts`, `o
 
 ## Rule
 When adding a package/service, decide scope first: common, `nixos`-only, or `pc`-only. Keep common changes in both hosts (or a shared module) and record intentional differences here.
+
+## Live ISO (`iso/`, not a machine)
+The live ISO is built by the same `mkHost` but lives outside `hosts/`; `scripts/check-hosts.sh` checks only `nixos` and `pc`. Its installer (`prizrak-install`) generates new hosts in exactly the pattern above — shared `common` imports, `settings.json`, `local.nix`, `home.nix`, `modules/`, `themes` symlink — see [ISO.md](ISO.md).
