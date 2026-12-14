@@ -77,7 +77,6 @@ while true; do
 	fi
 	dim "Empty or mismatched: try again."
 done
-# shellcheck disable=SC2034  # used when the host configuration is generated
 hash=$(mkpasswd -m sha-512 "$password")
 password="" again=""
 
@@ -88,7 +87,6 @@ if [ "$locale" = Other ]; then
 		locale=$(gum input --header "Locale (ll_CC.UTF-8)" --placeholder "pl_PL.UTF-8") || exit 0
 	done
 fi
-# shellcheck disable=SC2034  # used when the host configuration is generated
 language=$([[ $locale == es_* ]] && printf es || printf en)
 
 zone=$(curl -fs --max-time 6 https://ipapi.co/timezone || true)
@@ -114,6 +112,92 @@ if [ "$layout" = Other ]; then
 	done
 fi
 
+say "Graphics"
+gpu=$(gum choose --header "GPU / drivers" \
+	"AMD (AMDGPU + Mesa)" \
+	"Intel (modesetting + Mesa)" \
+	"NVIDIA (open kernel module)" \
+	"NVIDIA (proprietary)" \
+	"Hybrid: AMD/Intel iGPU + NVIDIA" \
+	"VM / generic (modesetting)") || exit 0
+nv_mode=open nv_branch=stable nv_bus="" igpu_bus="" igpu_vendor=""
+case $gpu in
+	"NVIDIA (open kernel module)" | "NVIDIA (proprietary)" | "Hybrid: AMD/Intel iGPU + NVIDIA")
+		if [[ $gpu == *proprietary* ]]; then
+			nv_mode=proprietary
+		fi
+		nv_branch=$(gum choose --header "NVIDIA driver branch (as on the pc host)" \
+			"stable (recommended)" "beta (experimental)") || exit 0
+		nv_branch=${nv_branch%% *}
+		;;
+esac
+if [ "$gpu" = "Hybrid: AMD/Intel iGPU + NVIDIA" ]; then
+	# The bus IDs prime needs, from the hardware itself: vendor IDs, display class only.
+	bus_of() {
+		lspci -Dnn | grep -E "\[$1:" | grep -E '\[03[0-9a-f]{2}\]' | head -1 |
+			awk '{ split($1, a, ":"); split(a[3], b, ".");
+				printf "PCI:%d:%d:%d", strtonum("0x" a[2]), strtonum("0x" b[1]), strtonum("0x" b[2]) }'
+	}
+	nv_bus=$(bus_of 10de)
+	igpu_bus=$(bus_of 1002)
+	if [ -n "$igpu_bus" ]; then
+		igpu_vendor=amd
+	else
+		igpu_bus=$(bus_of 8086)
+		igpu_vendor=intel
+	fi
+	[ -n "$nv_bus" ] && [ -n "$igpu_bus" ] ||
+		die "Hybrid needs both an NVIDIA and an AMD/Intel display controller; lspci found only one. Pick another GPU option."
+fi
+
+say "Options"
+laptop_tweaks=no gaming=no
+if [ "$profile" = laptop ]; then
+	if gum confirm "Laptop tweaks (power profiles, lid, zram, earlyoom, firmware)?" --default=true; then
+		laptop_tweaks=yes
+	fi
+else
+	if gum confirm "Laptop tweaks on this desktop?" --default=false; then
+		laptop_tweaks=yes
+	fi
+fi
+if gum confirm "Gaming extras (gamemode + MangoHud; Steam is already in the base)?" --default=true; then
+	gaming=yes
+fi
+extras_raw=$(gum choose --no-limit --header "Extra packages (space selects, enter confirms)" \
+	telegram-desktop vesktop obsidian libreoffice-qt foliate calibre \
+	bottles protontricks gpu-screen-recorder scrcpy \
+	arduino-ide arduino-cli rnote "composer (PHP)" \
+	yazi lazydocker easyeffects) || exit 0
+mapfile -t extras <<< "$extras_raw"
+[ -n "${extras[0]}" ] || extras=()
+
+plan=/run/prizrak-install.plan
+(
+	umask 077
+	{
+		printf 'profile=%q\n' "$profile"
+		printf 'hostname=%q\n' "$hostname"
+		printf 'hostdir=%q\n' "$hostdir"
+		printf 'username=%q\n' "$username"
+		printf 'fullname=%q\n' "$fullname"
+		printf 'hash=%q\n' "$hash"
+		printf 'locale=%q\n' "$locale"
+		printf 'language=%q\n' "$language"
+		printf 'zone=%q\n' "$zone"
+		printf 'layout=%q\n' "$layout"
+		printf 'gpu=%q\n' "$gpu"
+		printf 'nv_mode=%q\n' "$nv_mode"
+		printf 'nv_branch=%q\n' "$nv_branch"
+		printf 'nv_bus=%q\n' "$nv_bus"
+		printf 'igpu_bus=%q\n' "$igpu_bus"
+		printf 'igpu_vendor=%q\n' "$igpu_vendor"
+		printf 'laptop_tweaks=%q\n' "$laptop_tweaks"
+		printf 'gaming=%q\n' "$gaming"
+		declare -p extras
+	} > "$plan"
+)
+
 echo
 gum style --border rounded --padding "1 2" --foreground 15 \
 	"Profile:   $profile" \
@@ -121,5 +205,8 @@ gum style --border rounded --padding "1 2" --foreground 15 \
 	"User:      $username${fullname:+ ($fullname)}" \
 	"Locale:    $locale" \
 	"Time zone: $zone" \
-	"Keyboard:  $layout"
-dim "GPU, options, disk and installation come next. Nothing was changed."
+	"Keyboard:  $layout" \
+	"GPU:       $gpu${nv_branch:+ ($nv_branch)}" \
+	"Laptop:    $laptop_tweaks   Gaming: $gaming" \
+	"Extras:    ${extras[*]:-none}"
+dim "Disk selection and installation come next. Nothing was changed."
