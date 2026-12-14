@@ -46,6 +46,7 @@
 	outputs = inputs@{ self, nixpkgs, home-manager, stylix, nix-index-database, zen-browser, freesm-launcher, ... }:
 	let
 		system = "x86_64-linux";
+		pkgs = nixpkgs.legacyPackages.${system};
 
 		# NIHIL stamps its source into the system, as its own flake did.
 		date = self.lastModifiedDate or "19700101000000";
@@ -103,5 +104,30 @@
 		};
 
 		packages.${system}.iso = self.nixosConfigurations.iso.config.system.build.isoImage;
+
+		# Boot the built ISO in QEMU: nix build .#iso, then nix run .#iso-vm.
+		apps.${system}.iso-vm =
+		{
+			type = "app";
+			meta.description = "Boot the live ISO in QEMU (nix build .#iso first; pass an ISO path to override)";
+			program = toString (pkgs.writeShellScript "prizrak-iso-vm" ''
+				set -euo pipefail
+				iso="''${1:-}"
+				if [ -z "$iso" ]; then
+					for f in result/iso/*.iso; do
+						if [ -e "$f" ]; then iso="$f"; break; fi
+					done
+				fi
+				if [ -z "$iso" ] || [ ! -f "$iso" ]; then
+					echo "No ISO found. Build it first: nix build .#iso (or pass its path)." >&2
+					exit 1
+				fi
+				exec ${pkgs.qemu_kvm}/bin/qemu-kvm \
+					-enable-kvm -m 4096 -smp 4 \
+					-cdrom "$iso" -boot d \
+					-vga std -usb -device usb-tablet \
+					-netdev user,id=n1 -device virtio-net-pci,netdev=n1
+			'');
+		};
 	};
 }

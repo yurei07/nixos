@@ -17,4 +17,24 @@ let
 in
 {
 	home.packages = [ installer ];
+
+	wayland.windowManager.hyprland.settings.window_rule = [
+		{
+			name = "prizrak-install";
+			match.class = "prizrak-install";
+			float = true;
+			size = "1100 800";
+			center = true;
+		}
+	];
+
+	xdg.desktopEntries.prizrak-install =
+	{
+		name = "Install Prizrak NixOS";
+		comment = "Install this desktop to disk";
+		exec = "kitty --class prizrak-install -e prizrak-install";
+		icon = "system-software-install";
+		terminal = false;
+		categories = [ "System" ];
+	};
 }
