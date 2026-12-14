@@ -172,6 +172,37 @@ extras_raw=$(gum choose --no-limit --header "Extra packages (space selects, ente
 mapfile -t extras <<< "$extras_raw"
 [ -n "${extras[0]}" ] || extras=()
 
+say "Disk"
+# Never the disk the live system started from, nor one holding an iso9660 (the USB
+# still, when the image was copied to RAM).
+live=""
+source=$(findmnt -no SOURCE /iso 2> /dev/null || true)
+if [ -n "$source" ]; then
+	live=$(lsblk -lnspo NAME,TYPE "$source" 2> /dev/null | awk '$2 == "disk" { print $1; exit }' || true)
+fi
+candidates=()
+while read -r d; do
+	if lsblk -no FSTYPE "$d" 2> /dev/null | grep -qx iso9660; then
+		continue
+	fi
+	if [ "$(blockdev --getsize64 "$d")" -ge 20000000000 ]; then
+		candidates+=("$d")
+	fi
+done < <(lsblk -dbnpo NAME,SIZE,RO,TYPE | awk -v live="$live" \
+	'$4 == "disk" && $3 == 0 && $1 != live && $1 !~ /^\/dev\/(fd|zram|ram|loop)[0-9]/ { print $1 }')
+[ "${#candidates[@]}" -gt 0 ] || die "No suitable disk: need at least 20 GB, other than the live USB."
+options=()
+for d in "${candidates[@]}"; do
+	options+=("$d   $(lsblk -dno SIZE "$d" | tr -d ' ')   $(lsblk -dno MODEL "$d" | sed 's/ *$//')")
+done
+choice=$(gum choose --header "Install on which disk?" "${options[@]}") || exit 0
+disk=${choice%% *}
+
+fs=$(gum choose --header "Filesystem" "btrfs (subvolumes, zstd)" "ext4") || exit 0
+fs=${fs%% *}
+swap=$(gum choose --header "Swap (NIHIL already uses zram)" "none" "4 GB swapfile" "8 GB swapfile" "16 GB swapfile") || exit 0
+swap_gb=${swap%% *}
+
 plan=/run/prizrak-install.plan
 (
 	umask 077
@@ -194,6 +225,9 @@ plan=/run/prizrak-install.plan
 		printf 'igpu_vendor=%q\n' "$igpu_vendor"
 		printf 'laptop_tweaks=%q\n' "$laptop_tweaks"
 		printf 'gaming=%q\n' "$gaming"
+		printf 'disk=%q\n' "$disk"
+		printf 'fs=%q\n' "$fs"
+		printf 'swap_gb=%q\n' "$swap_gb"
 		declare -p extras
 	} > "$plan"
 )
@@ -208,5 +242,82 @@ gum style --border rounded --padding "1 2" --foreground 15 \
 	"Keyboard:  $layout" \
 	"GPU:       $gpu${nv_branch:+ ($nv_branch)}" \
 	"Laptop:    $laptop_tweaks   Gaming: $gaming" \
-	"Extras:    ${extras[*]:-none}"
-dim "Disk selection and installation come next. Nothing was changed."
+	"Extras:    ${extras[*]:-none}" \
+	"Disk:      $disk   $fs   swap: $swap_gb"
+echo
+lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS "$disk"
+echo
+gum style --foreground 1 --bold --margin "1 0" "ALL DATA ON $disk WILL BE ERASED."
+typed=$(gum input --header "Type the disk path to confirm" --placeholder "$disk") || exit 0
+[ "$typed" = "$disk" ] || die "Confirmation does not match: nothing was changed."
+gum confirm "Erase $disk and install?" --affirmative "Erase and install" --negative Cancel --default=false || exit 0
+
+# Nothing on the disk may be in use: swap off, mounts gone, LVM/RAID stopped, and
+# whatever still holds it stops the installation before anything is erased.
+umount -R /mnt 2> /dev/null || true
+mapfile -t devices < <(lsblk -lnpo NAME "$disk")
+for p in "${devices[@]}"; do
+	swapoff "$p" 2> /dev/null || true
+	umount "$p" 2> /dev/null || true
+done
+while read -r vg; do
+	if [ -n "$vg" ]; then
+		vgchange -an "$vg" > /dev/null 2>&1 || true
+	fi
+done < <(pvs --noheadings -o vg_name "${devices[@]}" 2> /dev/null | sort -u)
+while read -r md; do
+	if [ -n "$md" ]; then
+		mdadm --stop "$md" > /dev/null 2>&1 || true
+	fi
+done < <(lsblk -lnpo NAME,TYPE "$disk" 2> /dev/null | awk '$2 ~ /^raid/ { print $1 }' | sort -u)
+held=""
+for p in "${devices[@]}"; do
+	for holder in "/sys/class/block/${p##*/}/holders/"*; do
+		if [ -e "$holder" ]; then
+			held="$held ${holder##*/}"
+		fi
+	done
+done
+[ -z "$held" ] || die "Still in use by:$held. Stop it and run again."
+
+say "Partitioning $disk"
+wipefs -af "$disk" > /dev/null
+sgdisk --zap-all "$disk" > /dev/null
+sgdisk -n1:0:+1G -t1:ef00 -c1:BOOT -n2:0:0 -t2:8300 -c2:nixos "$disk" > /dev/null
+partprobe "$disk" || die "The kernel did not pick up the new partitions."
+udevadm settle
+part() { if [[ $disk =~ [0-9]$ ]]; then printf '%sp%s' "$disk" "$1"; else printf '%s%s' "$disk" "$1"; fi; }
+boot=$(part 1)
+root=$(part 2)
+mkfs.fat -F 32 -n BOOT "$boot" > /dev/null
+if [ "$fs" = btrfs ]; then
+	mkfs.btrfs -f -L nixos "$root" > /dev/null
+	mount "$root" /mnt
+	for volume in @ @home @nix @log; do
+		btrfs subvolume create "/mnt/$volume" > /dev/null
+	done
+	umount /mnt
+	mount_opts=compress=zstd,noatime
+	mount -o "subvol=@,$mount_opts" "$root" /mnt
+	mkdir -p /mnt/home /mnt/nix /mnt/var/log /mnt/boot
+	mount -o "subvol=@home,$mount_opts" "$root" /mnt/home
+	mount -o "subvol=@nix,$mount_opts" "$root" /mnt/nix
+	mount -o "subvol=@log,$mount_opts" "$root" /mnt/var/log
+else
+	mkfs.ext4 -F -L nixos "$root" > /dev/null
+	mount "$root" /mnt
+	mkdir -p /mnt/boot
+fi
+mount -o umask=0077 "$boot" /mnt/boot
+
+if [ "$swap_gb" != none ]; then
+	if [ "$fs" = btrfs ]; then
+		mkdir -p /mnt/swap
+		chattr +C /mnt/swap
+	fi
+	fallocate -l "${swap_gb}G" /mnt/swap/swapfile
+	chmod 600 /mnt/swap/swapfile
+	mkswap /mnt/swap/swapfile > /dev/null
+fi
+
+dim "Disk prepared and mounted at /mnt. Configuration generation and installation come next."
