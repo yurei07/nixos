@@ -1,5 +1,5 @@
 # The live machine: boots on any PC/laptop/VM and logs straight into NIHIL.
-{ config, lib, pkgs, modulesPath, ... }:
+{ config, lib, pkgs, modulesPath, inputs, ... }:
 {
 	imports = [
 		(modulesPath + "/installer/cd-dvd/installation-cd-graphical-base.nix")
@@ -69,4 +69,26 @@
 	];
 
 	isoImage.edition = "prizrak-live";
+
+	# This flake rides along, and its locked inputs with it: the session copies it to
+	# ~/nixos-config (home.nix), and the installer can eval and install even offline.
+	environment.etc = {
+		"prizrak-config".source = ../.;
+		"prizrak-inputs".source = pkgs.symlinkJoin {
+			name = "prizrak-inputs";
+			paths = with inputs; [
+				nixpkgs.outPath
+				home-manager.outPath
+				stylix.outPath
+				zen-browser.outPath
+				nix-index-database.outPath
+				pi.outPath
+				freesm-launcher.outPath
+			];
+		};
+	};
+
+	# The nihil commands work on the writable copy, not on a read-only /etc/nixos.
+	nihil.flake = "/home/${config.nihil.user.name}/nixos-config";
+	nihil.machineDir = lib.mkForce "iso";
 }
