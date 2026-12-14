@@ -62,13 +62,20 @@ The whole system (desktop, terminal, editor and tools) is described in code, so 
 │       ├── home.nix
 │       ├── modules/         # gpu
 │       └── themes -> ../Prizrak/themes
+├── iso/                     # live ISO: the same desktop, bootable anywhere (docs/ISO.md)
+│   ├── settings.json        # live machine: user live, generic outputs, real binds
+│   ├── local.nix            # CD base, universal GPU, autologin, embedded flake
+│   ├── home.nix             # live home + first-boot setup
+│   ├── welcome.nix          # prizrak-welcome / prizrak-help
+│   ├── installer.nix        # prizrak-install wrapper + desktop entry
+│   └── prizrak-install.sh   # interactive installer: asks, plans, generates hosts/<Name>
 ├── nihil/                   # NIHIL itself, vendored via git subtree
 │   ├── modules/             # system modules: settings, locale, binds, cli, ...
 │   ├── home/                # Hyprland, the shell, zsh, sounds
 │   ├── greeter/, installer/, wallpapers/, sounds/, docs/
 │   └── ...
 ├── scripts/                 # check-hosts.sh, update-pc.sh
-└── docs/                    # this README, HOSTS.md, LICENSE, assets
+└── docs/                    # this README, HOSTS.md, ISO.md, LICENSE, assets
 ```
 
 <img width="100%" src="assets/divider.svg" alt=""/>
@@ -82,6 +89,17 @@ nihil generations      # list generations, rollback with: nihil switch N
 ```
 
 Everything machine-specific lives in `hosts/<name>/` (`Prizrak` = `nixos`, `PC` = `pc`): change `settings.json` (or the nix files), rebuild, done. The keys for NIHIL's actions are the machine's own, listed in `settings.json` under `binds`.
+
+### LIVE ISO
+
+```bash
+nix build .#iso        # bootable image of this desktop, in result/iso/
+nix run .#iso-vm       # try it in QEMU
+```
+
+Boot it on any machine: direct login into Hyprland + NIHIL, a welcome/keybinds screen,
+a writable copy of this flake in `~/nixos-config`, and `prizrak-install` — an interactive
+installer that generates a new `hosts/<Name>/` and installs it. Details: [ISO.md](ISO.md).
 
 ### UPDATING
 
