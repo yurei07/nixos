@@ -13,6 +13,7 @@ in
 	imports = [
 		../hosts/common/user-modules/neovim/neovim.nix
 		../hosts/common/user-modules/fastfetch/fastfetch.nix
+		./welcome.nix
 	];
 
 	home.packages = with pkgs; [
