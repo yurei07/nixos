@@ -62,6 +62,7 @@
 			value = nixpkgs.lib.nixosSystem
 			{
 				inherit system;
+				specialArgs = { inherit inputs; };
 				modules =
 				[
 					# NIHIL itself, vendored: the same as its flake's nixosModules.default.
