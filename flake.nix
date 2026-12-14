@@ -96,6 +96,11 @@
 			(nixpkgs.lib.map (name: ./hosts + "/${name}") (builtins.attrNames (builtins.readDir ./hosts)));
 	in
 	{
-		nixosConfigurations = builtins.listToAttrs (map mkHost machines);
+		nixosConfigurations = builtins.listToAttrs (map mkHost machines) // {
+			# The live ISO: built like a host, but iso/ is not a machine in hosts/.
+			iso = (mkHost ./iso).value;
+		};
+
+		packages.${system}.iso = self.nixosConfigurations.iso.config.system.build.isoImage;
 	};
 }
