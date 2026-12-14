@@ -42,7 +42,8 @@
 	[
 		{ "name": "Terminal", "exec": "kitty", "keys": "SUPER + Return" },
 		{ "name": "Files", "exec": "thunar", "keys": "SUPER + E" },
-		{ "name": "Zen", "exec": "zen-beta", "keys": "SUPER + X" }
+		{ "name": "Zen", "exec": "zen-beta", "keys": "SUPER + X" },
+		{ "name": "Help", "exec": "prizrak-help", "keys": "SUPER + F1" }
 	],
 	"fingerprint": false,
 	"ssh": false
