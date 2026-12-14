@@ -14,6 +14,7 @@ in
 		../hosts/common/user-modules/neovim/neovim.nix
 		../hosts/common/user-modules/fastfetch/fastfetch.nix
 		./welcome.nix
+		./installer.nix
 	];
 
 	home.packages = with pkgs; [
