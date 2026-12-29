@@ -414,6 +414,13 @@ in
 				dwindle.preserve_split = true;
 				master.new_status = "master";
 
+				xwayland =
+				{
+					# XWayland (Steam, most games) renders at the panel's native pixels instead
+					# of a fractionally scaled buffer Hyprland would upscale back: no blur.
+					force_zero_scaling = true;
+				};
+
 				misc =
 				{
 					force_default_wallpaper = 0;

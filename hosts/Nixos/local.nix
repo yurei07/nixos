@@ -16,6 +16,10 @@
 		name = "VictorMono Nerd Font";
 	};
 
+	# XWayland runs at scale 1 (force_zero_scaling): Steam scales its own UI instead,
+	# which keeps text crisp on the 2560x1600 panel.
+	environment.sessionVariables.STEAM_FORCE_DESKTOPUI_SCALING = "1.6";
+
 	nihil.extraWallpapers = [ ../common/materials/wallpapers ];
 	nihil.extraCleanWallpapers = [ ../../nihil/wallpapers ./wallpapers-clean ];
 
