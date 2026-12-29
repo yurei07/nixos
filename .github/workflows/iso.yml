@@ -1,0 +1,80 @@
+name: iso
+
+on:
+  push:
+    branches: [main]
+    tags: ["iso-*"]
+  workflow_dispatch:
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /usr/share/swift /usr/local/share/powershell \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: DeterminateSystems/nix-installer-action@v16
+
+      - name: Build the live ISO
+        run: nix build .#iso --print-build-logs
+
+      - name: Summary
+        run: |
+          iso=$(ls result/iso/*.iso)
+          ls -lh "$iso"
+          {
+            echo "### Live ISO"
+            echo '```'
+            ls -lh "$iso"
+            sha256sum "$iso"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prizrak-live-iso
+          path: result/iso/*.iso
+          retention-days: 90
+          compression-level: 0
+
+      - name: Prepare release assets
+        if: startsWith(github.ref, 'refs/tags/iso-')
+        run: |
+          mkdir -p release
+          iso=$(ls result/iso/*.iso)
+          (cd "$(dirname "$iso")" && sha256sum "$(basename "$iso")") > release/SHA256SUMS
+          # Release assets are capped at 2 GB; split beyond that.
+          if [ "$(stat -c %s "$iso")" -le 1900000000 ]; then
+            cp "$iso" release/
+          else
+            split -b 1900M -d "$iso" release/prizrak-live.iso.part-
+            printf 'Reassemble: cat prizrak-live.iso.part-* > prizrak-live.iso\nThen check SHA256SUMS.\n' > release/README.txt
+          fi
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/iso-')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          body: |
+            Live ISO of this flake's desktop (Hyprland + NIHIL + Stylix).
+
+            Download the artifact of this run, or the assets below. If the image
+            arrived in parts: `cat prizrak-live.iso.part-* > prizrak-live.iso`,
+            then verify with SHA256SUMS. Write it to a USB stick with `dd`, or
+            try it with `nix run .#iso-vm`. See docs/ISO.md.

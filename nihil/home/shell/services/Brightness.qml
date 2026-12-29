@@ -10,6 +10,7 @@ Singleton {
 
     property real value: 0
     property bool available: false
+    property string device: ""
 
     function refresh(): void {
         if (!reader.running) reader.running = true;
@@ -18,17 +19,29 @@ Singleton {
     function set(v: real): void {
         const percent = Math.round(Math.max(0.01, Math.min(1, v)) * 100);
         value = percent / 100;
-        Quickshell.execDetached([Config.cmd.brightnessctl, "set", percent + "%"]);
+        const args = device !== "" ? [Config.cmd.brightnessctl, "-d", device, "set", percent + "%"]
+                                   : [Config.cmd.brightnessctl, "set", percent + "%"];
+        Quickshell.execDetached(args);
     }
 
     Process {
         id: reader
-        command: [Config.cmd.brightnessctl, "-m"]
+        command: [Config.cmd.brightnessctl, "-l", "-m"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const f = text.trim().split(",");
-                if (f.length >= 5 && parseInt(f[4]) > 0) {
-                    root.value = parseInt(f[2]) / parseInt(f[4]);
+                const lines = text.trim().split("\n");
+                let best = null;
+                for (const line of lines) {
+                    const f = line.trim().split(",");
+                    if (f.length < 5 || f[1] !== "backlight") continue;
+                    const max = parseInt(f[4]);
+                    if (max <= 0) continue;
+                    const cand = { name: f[0], cur: parseInt(f[2]), max: max };
+                    if (!best || (cand.name.startsWith("amdgpu") && !best.name.startsWith("amdgpu"))) best = cand;
+                }
+                if (best) {
+                    root.device = best.name;
+                    root.value = best.cur / best.max;
                     root.available = true;
                 }
             }

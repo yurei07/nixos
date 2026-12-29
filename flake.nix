@@ -9,6 +9,7 @@
 	{
 		nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
+
 		pi =
 		{
 			url = "github:lukasl-dev/pi.nix";
@@ -41,6 +42,8 @@
 		};
 
 		freesm-launcher.url = "github:FreesmTeam/FreesmLauncher";
+
+    life-tracker.url = "github:yurei07/Life-Tracker";
 	};
 
 	outputs = inputs@{ self, nixpkgs, home-manager, stylix, nix-index-database, zen-browser, freesm-launcher, ... }:

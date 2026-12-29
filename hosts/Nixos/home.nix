@@ -1,5 +1,5 @@
 # This machine's Home Manager config, on top of NIHIL's own home.
-{ config, lib, pkgs, theme, machineInputs, ... }:
+{ config, lib, pkgs, theme, machineInputs, inputs, ... }:
 {
 	imports = [
 		../common/user-modules/neovim/neovim.nix
@@ -29,6 +29,7 @@
 		gpu-screen-recorder
 		scrcpy
 		machineInputs.freesm-launcher.packages.${pkgs.stdenv.hostPlatform.system}.default
+		inputs.life-tracker.packages.${pkgs.stdenv.hostPlatform.system}.default
 
 		nano
 		zip
@@ -38,6 +39,7 @@
 		gdu
 		dysk
 		lazydocker
+		nvtopPackages.full
 		networkmanager_dmenu
 		pavucontrol
 		pulseaudio

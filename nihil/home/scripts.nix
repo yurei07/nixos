@@ -171,15 +171,26 @@ let
 
 	osd-brightness = pkgs.writeShellScriptBin "osd-brightness" ''
 		step="5%"
+		dev=""
+		for d in /sys/class/backlight/amdgpu_bl2 /sys/class/backlight/amdgpu_bl1 /sys/class/backlight/amdgpu_bl0; do
+			if [ -e "$d/brightness" ]; then dev="-d $(basename "$d")"; break; fi
+		done
+		if [ -z "$dev" ]; then
+			for d in /sys/class/backlight/*; do
+				[ -e "$d/brightness" ] || continue
+				dev="-d $(basename "$d")"
+				break
+			done
+		fi
 		case "$1" in
 			up)
-				${brightnessctl} set +"$step" >/dev/null
+				${brightnessctl} $dev set +"$step" >/dev/null
 				;;
 			down)
-				${brightnessctl} set "$step"- >/dev/null
+				${brightnessctl} $dev set "$step"- >/dev/null
 				;;
 		esac
-		br="$(${brightnessctl} -m | ${awk} -F, '{gsub("%","",$4); print $4}')"
+		br="$(${brightnessctl} $dev -m | ${awk} -F, '{gsub("%","",$4); print $4}')"
 		exec ${ipc} osd brightness "$br" >/dev/null 2>&1
 	'';
 

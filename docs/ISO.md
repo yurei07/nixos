@@ -13,6 +13,13 @@ nix build .#iso
 
 The image lands in `result/iso/*.iso` (zstd-compressed squashfs, UEFI and BIOS bootable).
 
+## Download a prebuilt image
+
+GitHub Actions builds the ISO on every push to `main` (`.github/workflows/iso.yml`):
+repo → Actions → the latest `iso` run → Artifacts → `prizrak-live-iso` (kept 90 days).
+Tagged builds (`iso-*`) also attach it to the Release; if it arrived in parts,
+`cat prizrak-live.iso.part-* > prizrak-live.iso` and check `SHA256SUMS`.
+
 ## Try it in QEMU
 
 ```bash

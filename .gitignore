@@ -2,3 +2,4 @@ result
 result-*
 *.bak
 AGENTS.md
+.direnv/

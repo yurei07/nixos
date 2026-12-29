@@ -3,6 +3,7 @@
 { config, osConfig, pkgs, ... }:
 let
 	brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
+	brightDev = ''$(for d in /sys/class/backlight/amdgpu_bl* /sys/class/backlight/*; do [ -e "$d" ] && { basename "$d"; break; }; done)'';
 	dpms = state: "${osConfig.programs.hyprland.package}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"${state}\" })'";
 in
 {
@@ -25,8 +26,8 @@ in
 			[
 				{
 					timeout = 150;
-					on-timeout = "${brightnessctl} -s set 10";
-					on-resume = "${brightnessctl} -r";
+					on-timeout = "${brightnessctl} -d ${brightDev} -s set 10";
+					on-resume = "${brightnessctl} -d ${brightDev} -r";
 				}
 				{
 					timeout = 240;
