@@ -12,7 +12,7 @@
 		nvidiaSettings = true;
 		package = config.boot.kernelPackages.nvidiaPackages.stable;
 		powerManagement.enable = true;
-		nvidiaPersistenced = true;
+		nvidiaPersistenced = false;
 		prime = {
 			offload.enable = true;
 			offload.enableOffloadCmd = true;
@@ -25,4 +25,6 @@
 		enable = true;
 		enable32Bit = true;
 	};
+
+	environment.systemPackages = [ pkgs.libva-utils ];
 }
