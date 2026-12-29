@@ -510,11 +510,7 @@ in
 				(bindWith "XF86AudioPlay" (exec "playerctl play-pause") { locked = true; })
 				(bindWith "XF86AudioPrev" (exec "playerctl previous") { locked = true; })
 
-				(bind "mouse:275" ''hl.dsp.focus({ workspace = "e-1" })'')
-				(bind "mouse:276" ''hl.dsp.focus({ workspace = "e+1" })'')
 				(bindWith "SUPER + mouse:272" "hl.dsp.window.drag()" { drag = true; })
-				# Wheel press closes the window, a tab in a browser: SUPER + left drag moves it.
-				(bind "mouse:274" ''hl.dsp.window.close()'')
 
 				(bindWith "switch:on:Lid Switch" lidClose { locked = true; })
 				(bindWith "switch:off:Lid Switch" lidOpen { locked = true; })
