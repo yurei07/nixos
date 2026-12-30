@@ -1,9 +1,9 @@
-# Prizrak's machines: NIHIL, vendored in-tree at ./nihil, plus this repo's own.
+# yurei07's machines: NIHIL, vendored in-tree at ./nihil, plus this repo's own.
 # Every folder in hosts/ is a machine: hosts/<name>/settings.json names it
 # (host.name), and rebuilds pick it with `nihil rebuild` or `#<name>`.
 
 {
-	description = "Prizrak's NixOS machines running NIHIL";
+	description = "yurei07's NixOS machines running NIHIL";
 
 	inputs =
 	{
@@ -43,7 +43,7 @@
 
 		freesm-launcher.url = "github:FreesmTeam/FreesmLauncher";
 
-    life-tracker.url = "github:yurei07/Life-Tracker";
+		life-tracker.url = "github:yurei07/Life-Tracker";
 	};
 
 	outputs = inputs@{ self, nixpkgs, home-manager, stylix, nix-index-database, zen-browser, freesm-launcher, ... }:

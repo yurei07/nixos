@@ -44,24 +44,17 @@ The whole system (desktop, terminal, editor and tools) is described in code, so 
 ├── flake.nix                # entry point: NIHIL (vendored) + all hosts
 ├── flake.lock               # pinned flake inputs
 ├── hosts/
-│   ├── common/              # shared layer for both machines
+│   ├── common/              # shared layer for every machine
 │   │   ├── modules/         # base, arduino, fonts, obs
 │   │   ├── user-modules/    # neovim, fastfetch
 │   │   └── materials/       # mpv config, wallpapers
-│   ├── Prizrak/             # laptop (nixos): eDP-1, nilo, fingerprint
-│   │   ├── settings.json    # user, locale, keyboard, monitors, binds, gestures, programs
-│   │   ├── hardware-configuration.nix
-│   │   ├── local.nix        # machine-only services
-│   │   ├── home.nix         # user packages
-│   │   ├── modules/         # gpu, laptop
-│   │   └── themes/kanso-zen.nix
-│   └── PC/                  # desktop (pc): DP-1 + HDMI-A-1, NVIDIA
-│       ├── settings.json
+│   └── Nixos/               # the Legion 5 laptop (nixos): eDP-1 + DP-2, hybrid GPU
+│       ├── settings.json    # user, locale, keyboard, monitors, binds, gestures, programs
 │       ├── hardware-configuration.nix
-│       ├── local.nix
-│       ├── home.nix
-│       ├── modules/         # gpu
-│       └── themes -> ../Prizrak/themes
+│       ├── local.nix        # machine-only services
+│       ├── home.nix         # user packages
+│       ├── modules/         # gpu, laptop, gaming
+│       └── themes/kanso-zen.nix
 ├── iso/                     # live ISO: the same desktop, bootable anywhere (docs/ISO.md)
 │   ├── settings.json        # live machine: user live, generic outputs, real binds
 │   ├── local.nix            # CD base, universal GPU, autologin, embedded flake
@@ -74,7 +67,7 @@ The whole system (desktop, terminal, editor and tools) is described in code, so 
 │   ├── home/                # Hyprland, the shell, zsh, sounds
 │   ├── greeter/, installer/, wallpapers/, sounds/, docs/
 │   └── ...
-├── scripts/                 # check-hosts.sh, update-pc.sh
+├── scripts/                 # check-hosts.sh
 └── docs/                    # this README, HOSTS.md, ISO.md, LICENSE, assets
 ```
 
@@ -88,7 +81,7 @@ nihil check            # validate settings.json
 nihil generations      # list generations, rollback with: nihil switch N
 ```
 
-Everything machine-specific lives in `hosts/<name>/` (`Prizrak` = `nixos`, `PC` = `pc`): change `settings.json` (or the nix files), rebuild, done. The keys for NIHIL's actions are the machine's own, listed in `settings.json` under `binds`.
+Everything machine-specific lives in `hosts/<name>/` (currently `Nixos` = `nixos`): change `settings.json` (or the nix files), rebuild, done. The keys for NIHIL's actions are the machine's own, listed in `settings.json` under `binds`.
 
 ### LIVE ISO
 

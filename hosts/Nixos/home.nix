@@ -62,7 +62,6 @@
 		cava
 		tree
 		cmatrix
-		yazi
 		matugen
 		drawio
 		zola

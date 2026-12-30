@@ -59,13 +59,13 @@ One command (also a launcher entry, "Install Prizrak NixOS"). A gum TUI that:
 2. Asks: profile (laptop/desktop), hostname and host directory, username, password
    (hashed with `mkpasswd -m sha-512`), locale, time zone, keyboard layout.
 3. Asks: GPU — AMD, Intel, NVIDIA (open or proprietary, stable/beta branch, kernel
-   pinned to 6.18 as on `pc`), hybrid (prime offload, bus IDs auto-detected), VM/generic;
+   pinned to 6.18 as on `nixos`), hybrid (prime offload, bus IDs auto-detected), VM/generic;
    laptop tweaks, gaming extras, optional packages.
 4. Asks: target disk (the live USB is never listed), ext4 or btrfs with subvolumes
    (@, @home, @nix, @log, zstd), optional swapfile. Shows `lsblk`, demands the disk
    path typed back plus a confirmation before anything is erased.
 5. Generates `hosts/<Name>/` in the copied flake, exactly in the pattern of
-   `hosts/Prizrak` and `hosts/PC`: `settings.json` (real binds, detected outputs and
+   `hosts/Nixos`: `settings.json` (real binds, detected outputs and
    fingerprint reader), `local.nix`, `home.nix`, `modules/gpu.nix` (+ `laptop.nix`,
    `gaming.nix`), `hardware-configuration.nix` from `nixos-generate-config --root /mnt`,
    `themes` symlink. The flake discovers the new host by itself.
@@ -87,8 +87,8 @@ iso/
 ├── welcome.nix              # prizrak-welcome / prizrak-help, first-boot autostart
 ├── installer.nix            # prizrak-install wrapper, desktop entry
 ├── prizrak-install.sh       # the installer itself
-└── themes -> ../hosts/Prizrak/themes
+└── themes -> ../hosts/Nixos/themes
 ```
 
 `iso/` is built by the same `mkHost` as the real hosts, but it is not a machine in
-`hosts/`: `scripts/check-hosts.sh` still checks only `nixos` and `pc`.
+`hosts/`: `scripts/check-hosts.sh` evals `nixos` and `iso`.

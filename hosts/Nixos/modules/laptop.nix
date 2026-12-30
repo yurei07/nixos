@@ -1,5 +1,17 @@
 # Laptop power/battery tuning for long runtime (hybrid AMD iGPU + NVIDIA dGPU).
 { lib, pkgs, ... }:
+let
+	# Same btrfs timeline policy for every subvolume.
+	snapperTimeline = {
+		FSTYPE = "btrfs";
+		TIMELINE_CREATE = true;
+		TIMELINE_LIMIT_HOURLY = "3";
+		TIMELINE_LIMIT_DAILY = "4";
+		TIMELINE_LIMIT_WEEKLY = "2";
+		TIMELINE_LIMIT_MONTHLY = "1";
+		TIMELINE_MIN_AGE = "1800";
+	};
+in
 {
 	services.fwupd.enable = true;
 
@@ -63,31 +75,12 @@
 		freeSwapThreshold = 5;
 	};
 
-	programs.gamemode.enable = true;
-	environment.systemPackages = with pkgs; [ mangohud powertop power-profiles-daemon ];
+	# gamemode and mangohud come from gaming.nix; the powertop and
+	# power-profiles-daemon services bring their own packages, only the CLI stays here.
+	environment.systemPackages = [ pkgs.powertop ];
 
-	services.snapper = {
-		configs = {
-			root = {
-				SUBVOLUME = "/";
-				FSTYPE = "btrfs";
-				TIMELINE_CREATE = true;
-				TIMELINE_LIMIT_HOURLY = "3";
-				TIMELINE_LIMIT_DAILY = "4";
-				TIMELINE_LIMIT_WEEKLY = "2";
-				TIMELINE_LIMIT_MONTHLY = "1";
-				TIMELINE_MIN_AGE = "1800";
-			};
-			home = {
-				SUBVOLUME = "/home";
-				FSTYPE = "btrfs";
-				TIMELINE_CREATE = true;
-				TIMELINE_LIMIT_HOURLY = "3";
-				TIMELINE_LIMIT_DAILY = "4";
-				TIMELINE_LIMIT_WEEKLY = "2";
-				TIMELINE_LIMIT_MONTHLY = "1";
-				TIMELINE_MIN_AGE = "1800";
-			};
-		};
+	services.snapper.configs = {
+		root = snapperTimeline // { SUBVOLUME = "/"; };
+		home = snapperTimeline // { SUBVOLUME = "/home"; };
 	};
 }
