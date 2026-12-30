@@ -48,6 +48,7 @@ let
 		cp ${configQml} $out/config/Config.qml
 	'';
 
+	# TEMPORARY: boot diagnostics, to be read after a reboot, then removed.
 	start = pkgs.writeShellScript "nihil-greeter" ''
 		export PATH=${lib.makeBinPath [ pkgs.coreutils ]}:$PATH
 		export QT_QPA_PLATFORM=wayland
@@ -59,16 +60,24 @@ let
 		export NIHIL_GREETER_READY="$run/nihil-greeter-ready"
 		rm -f "$NIHIL_GREETER_READY" "$run/nihil-greeter-password"
 
+		log=/var/log/nihil-greeter/boot.log
+		mark() { echo "[$(date +%H:%M:%S.%3N)] $*" >> "$log"; }
+		mark "== nihil-greeter started (pid $$, ppid $PPID)"
+		mark "GREETD_SOCK=''${GREETD_SOCK-<unset>} XDG_RUNTIME_DIR=$run QT_SCALE_FACTOR=$QT_SCALE_FACTOR"
+		env | sort >> "$log"
+		echo "---" >> "$log"
+
 		# greetd starts the same greeter after it falls, and again: after two falls in a row,
 		# ReGreet. A login ends it with a signal, which doesn't count.
 		falls="$run/nihil-greeter-falls"
 		if [ "$(cat "$falls" 2> /dev/null || echo 0)" -ge 2 ]; then
 			rm -f "$falls"
-			echo "nihil-greeter: it fell twice, ReGreet instead" >&2
+			mark "it fell twice, ReGreet instead"
 			exec ${lib.getExe config.programs.regreet.package}
 		fi
 
-		${quickshell}/bin/quickshell -p ${greeter} &
+		mark "launching quickshell"
+		${quickshell}/bin/quickshell -p ${greeter} >> "$log" 2>&1 &
 		pid=$!
 		for _ in $(seq 100); do
 			[ -e "$NIHIL_GREETER_READY" ] && break
@@ -76,14 +85,17 @@ let
 			sleep 0.1
 		done
 		if [ -e "$NIHIL_GREETER_READY" ]; then
+			mark "ready flag appeared, waiting for quickshell (pid $pid)"
 			status=0
 			wait "$pid" || status=$?
+			mark "quickshell exited with $status"
 			case $status in
 				0 | 130 | 143) rm -f "$falls" ;;
 				*) echo $(( $(cat "$falls" 2> /dev/null || echo 0) + 1 )) > "$falls" ;;
 			esac
 			exit "$status"
 		fi
+		mark "quickshell didn't come up in 10s, ReGreet instead"
 		echo "nihil-greeter: Quickshell didn't come up, ReGreet instead" >&2
 		kill "$pid" 2> /dev/null
 		wait "$pid" 2> /dev/null
@@ -112,6 +124,8 @@ in
 		systemd.tmpfiles.rules =
 		[
 			"d /var/cache/nihil-greeter 0700 ${greeterUser} ${config.users.users.${greeterUser}.group} -"
+			# TEMPORARY: diagnostics dir, same as the boot.log written by the start script.
+			"d /var/log/nihil-greeter 0755 ${greeterUser} ${config.users.users.${greeterUser}.group} -"
 		];
 	};
 }

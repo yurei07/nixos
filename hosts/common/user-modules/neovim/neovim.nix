@@ -22,6 +22,34 @@ let
   lldb = pkgs.vscode-extensions.vadimcn.vscode-lldb;
   codelldb = "${lldb}/share/vscode/extensions/vadimcn.vscode-lldb/adapter/codelldb";
   liblldb = "${lldb}/share/vscode/extensions/vadimcn.vscode-lldb/lldb/lib/liblldb.so";
+
+  # copilot.lua: our nixpkgs' 2.0.4 pin is stale (the tag was retagged without the
+  # bundled language server), so the newest release is taken instead, and the
+  # official Copilot language server (the js build the plugin's release.lua pins)
+  # is unpacked from GitHub and pointed to directly: the plugin's own downloader
+  # would put an unpinned binary outside the store.
+  copilotLanguageServer = pkgs.runCommand "copilot-language-server-1.582.0"
+  {
+    nativeBuildInputs = [ pkgs.unzip ];
+  }
+  ''
+    unzip ${pkgs.fetchurl {
+      url = "https://github.com/github/copilot-language-server-release/releases/download/1.582.0/copilot-language-server-js-1.582.0.zip";
+      sha256 = "3188ac03591f504d2f82d900e6785601f5e97ff435763d3abc77526ec5a4fc80";
+    }} -d $out
+  '';
+
+  copilotLua = pkgs.vimPlugins.copilot-lua.overrideAttrs
+  {
+    name = "vimplugin-copilot.lua-3.2.12";
+    src = pkgs.fetchFromGitHub
+    {
+      owner = "zbirenbaum";
+      repo = "copilot.lua";
+      rev = "v3.2.12";
+      hash = "sha256-k/DPT9V5UWJRMfJEHBeuv9+LqJoNHFEUVNiAfXnZzZE=";
+    };
+  };
 in
 {
   home.packages = with pkgs; [
@@ -30,6 +58,9 @@ in
     fd
     lazygit
     xclip
+
+    # copilot.lua agent runtime
+    nodejs
 
     # language servers / toolchains
     gcc
@@ -131,8 +162,9 @@ in
       nvim-nio
       rustaceanvim
 
-      # ai (opencode)
+      # ai (opencode + copilot ghost text)
       opencode-nvim
+      copilotLua
     ];
 
     initLua = ''
@@ -438,7 +470,10 @@ in
              ['<C-e>'] = cmp.mapping.abort(),
              ['<CR>'] = cmp.mapping.confirm({ select = true }),
             ['<Tab>'] = cmp.mapping(function(fallback)
-              if cmp.visible() then
+              local ok, suggestion = pcall(require, 'copilot.suggestion')
+              if ok and suggestion.is_visible() then
+                suggestion.accept()
+              elseif cmp.visible() then
                 cmp.select_next_item()
               else
                 fallback()
@@ -502,6 +537,33 @@ in
          vim.keymap.set("n", "go", function() return require("opencode").operator("@this") end, { expr = true, desc = "Send Range to OpenCode" })
          vim.keymap.set("n", "goo", function() return require("opencode").operator("@this") .. "_" end, { expr = true, desc = "Send Line to OpenCode" })
 
+         -- ai (copilot): ghost text, Tab accepts; the server itself asks for a GitHub
+         -- sign-in (a device code) the first time it starts
+         require("copilot").setup({
+           server = {
+             type = "nodejs",
+             custom_server_filepath = "${copilotLanguageServer}/language-server.js",
+           },
+           copilot_node_command = "${pkgs.nodejs}/bin/node",
+           panel = { enabled = false },
+           suggestion = {
+             enabled = true,
+             auto_trigger = true,
+             hide_during_completion = true,
+             debounce = 75,
+             keymap = {
+               accept = "<M-l>",
+               next = "<M-]>",
+               prev = "<M-[>",
+               dismiss = "<C-]>",
+             },
+           },
+           filetypes = {
+             markdown = true,
+             help = false,
+           },
+         })
+         vim.keymap.set("n", "<leader>at", function() require("copilot.suggestion").toggle_auto_trigger() end, { desc = "AI: Toggle Copilot Suggestions" })
 
     '';
   };
