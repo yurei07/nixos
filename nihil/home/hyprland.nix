@@ -464,6 +464,7 @@ in
 					kb_layout = xkb.layout;
 					kb_variant = xkb.variant;
 					kb_model = xkb.model;
+                    kb_options = xkb.options;
 					follow_mouse = 1;
 					sensitivity = 0;
 					touchpad.natural_scroll = false;
