@@ -6,7 +6,7 @@ let
     f = config.nihil.tokens.fonts;
 in
 {
-    programs.regreet =
+    services.displayManager.regreet =
     {
         enable = true;
         cageArgs = [ "-s" "-d" "-m" "last" ];

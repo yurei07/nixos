@@ -73,7 +73,7 @@ let
 		if [ "$(cat "$falls" 2> /dev/null || echo 0)" -ge 2 ]; then
 			rm -f "$falls"
 			mark "it fell twice, ReGreet instead"
-			exec ${lib.getExe config.programs.regreet.package}
+			exec ${lib.getExe config.services.displayManager.regreet.package}
 		fi
 
 		mark "launching quickshell"
@@ -99,7 +99,7 @@ let
 		echo "nihil-greeter: Quickshell didn't come up, ReGreet instead" >&2
 		kill "$pid" 2> /dev/null
 		wait "$pid" 2> /dev/null
-		exec ${lib.getExe config.programs.regreet.package}
+		exec ${lib.getExe config.services.displayManager.regreet.package}
 	'';
 in
 {

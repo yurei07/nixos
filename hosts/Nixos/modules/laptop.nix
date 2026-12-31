@@ -21,7 +21,13 @@ in
 	services.tlp.enable = false;
 
 	# Deep sleep when available, lower wakeups. Hibernate resumes from the swapfile.
-	boot.kernelParams = [ "mem_sleep_default=deep" "amdgpu.dcdebugmask=0x10" "resume=UUID=c955c891-ef0d-4914-bc0e-e84e594bf370" "resume_offset=269568" ];
+    boot.kernelParams = [
+        "amdgpu.dcdebugmask=0x10"
+        "resume=UUID=c955c891-ef0d-4914-bc0e-e84e594bf370"
+        "resume_offset=269568"
+    ];
+
+     
 
 	services.logind.settings.Login = {
 		HandleLidSwitch = "suspend-then-hibernate";
@@ -36,7 +42,7 @@ in
 	# USB autosuspend / powertop-based tuning.
 	powerManagement = {
 		enable = true;
-		powertop.enable = true;
+		powertop.enable = false;
 	};
 
 	networking.networkmanager.wifi.powersave = true;
@@ -47,6 +53,9 @@ in
 		SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", RUN+="${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced"
 		ACTION=="add", SUBSYSTEM=="pci", ATTR{power/control}="auto"
 		ACTION=="add", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", ATTR{charge_types}="Long_Life"
+		# The built-in keyboard (ITE 8258) must not autosuspend: a suspend/resume cycle
+		# recreates it in Hyprland, which used to leave the lock screen without input.
+            ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="048d", ATTR{idProduct}=="c615", ATTR{power/control}="on"
 	'';
 
 	# Keep NVIDIA off when unused (PRIME offload already configured in gpu.nix).
