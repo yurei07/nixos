@@ -17,27 +17,18 @@ Item {
 
     Column {
         anchors.top: parent.top
-        anchors.topMargin: 16
+        anchors.topMargin: 11
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 22
+        spacing: 17
 
-        Ico {
+        CircleButton {
             anchors.horizontalCenter: parent.horizontalCenter
+            bare: true
+            glyphSize: 20
             glyph: Icons.nix
-            font.pixelSize: 20
-            color: logo.containsMouse || Drawers.isOpen("launcher", root.output) ? Tokens.ink : Tokens.dim
-
-            MouseArea {
-                id: logo
-                anchors.fill: parent
-                anchors.margins: -8
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                Accessible.role: Accessible.Button
-                Accessible.name: Lang.bindLauncher
-                Accessible.onPressAction: Drawers.toggle("launcher", root.output)
-                onClicked: Drawers.toggle("launcher", root.output)
-            }
+            label: Lang.bindLauncher
+            lit: Drawers.isOpen("launcher", root.output)
+            onClicked: Drawers.toggle("launcher", root.output)
         }
 
         Workspaces {
@@ -99,21 +90,16 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
         }
 
-        Ico {
+        CircleButton {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: Caffeine.on
+            size: 28
+            bare: true
+            glyphSize: 16
             glyph: Icons.coffee
-            color: Tokens.ink
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -6
-                cursorShape: Qt.PointingHandCursor
-                Accessible.role: Accessible.Button
-                Accessible.name: Lang.caffeine
-                Accessible.onPressAction: Caffeine.set(false)
-                onClicked: Caffeine.set(false)
-            }
+            label: Lang.caffeine
+            lit: true
+            onClicked: Caffeine.set(false)
         }
 
         Status {

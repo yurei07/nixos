@@ -94,19 +94,19 @@ Flickable {
 
         Surface {
             anchors.fill: parent
-            radius: 10
-            color: row.open || area.containsMouse ? Tokens.surface : "transparent"
+            radius: Tokens.radiusRow
+            color: row.open || area.containsMouse ? Tokens.raised : "transparent"
         }
 
         Txt {
             id: number
-            x: 14
+            x: Tokens.rowPadding
             y: 12
             width: 56
             text: row.gen.number
             color: row.open || row.gen.current ? Tokens.ink : Tokens.dim
             font.family: Tokens.fontMono
-            font.pixelSize: 13
+            font.pixelSize: Tokens.textSmall
         }
 
         Txt {
@@ -118,12 +118,12 @@ Flickable {
 
         Txt {
             anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.rightMargin: Tokens.rowPadding
             y: 12
             text: row.mark
             color: row.gen.current ? Tokens.ink : Tokens.muted
             font.family: Tokens.fontMono
-            font.pixelSize: 13
+            font.pixelSize: Tokens.textSmall
         }
 
         MouseArea {
@@ -141,9 +141,9 @@ Flickable {
         Loader {
             id: details
             active: row.open
-            x: 70
+            x: 72
             y: 44
-            width: parent.width - x - 14
+            width: parent.width - x - 16
 
             sourceComponent: Column {
                 width: details.width
@@ -192,7 +192,7 @@ Flickable {
                                 width: 190
                                 text: modelData.name
                                 color: Tokens.ink
-                                font.pixelSize: 13
+                                font.pixelSize: Tokens.textSmall
                             }
 
                             Label {
@@ -201,7 +201,7 @@ Flickable {
                                 text: modelData.from === null ? "+ " + modelData.to
                                     : modelData.to === null ? "− " + modelData.from
                                     : modelData.from + " → " + modelData.to
-                                font.pixelSize: 12
+                                font.pixelSize: Tokens.textCaption
                             }
                         }
                     }
@@ -215,7 +215,7 @@ Flickable {
                 Flow {
                     visible: !row.gen.current && page.asking === "" && !Machine.busy
                     width: parent.width
-                    spacing: 8
+                    spacing: Tokens.gridGap
 
                     KeyButton {
                         accent: true
@@ -232,7 +232,7 @@ Flickable {
                     KeyButton {
                         visible: row.gen.next
                         text: page.armed === "reboot" ? Lang.confirmAgain : Lang.actReboot
-                        accent: page.armed === "reboot"
+                        danger: page.armed === "reboot"
                         onClicked: {
                             if (page.armed === "reboot") {
                                 page.armed = "";
@@ -312,7 +312,7 @@ Flickable {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: Generations.size > 0
                         text: Lang.genFree.arg(Dates.bytes(Generations.free)).arg(Dates.bytes(Generations.size))
-                        font.pixelSize: 13
+                        font.pixelSize: Tokens.textSmall
                     }
 
                     KeyButton {

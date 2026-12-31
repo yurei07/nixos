@@ -2,6 +2,8 @@
 
 { config, lib, pkgs, modulesPath, nihil, ... }:
 let
+    i18n = import ../theme/i18n.nix;
+
     install = pkgs.writeShellApplication
     {
         name = "nihil-install";
@@ -15,7 +17,18 @@ let
         text = builtins.readFile ./nihil-install.sh;
     };
 
-    qml = import ../theme/qml.nix { inherit pkgs lib; nihil = { tokens = import ../theme/nihil.nix; }; };
+    # Lang.qml is for the shell's components with words of their own, like a text field's menu:
+    # those stay in English, the language the window starts in, whichever is picked in it.
+    qml = import ../theme/qml.nix
+    {
+        inherit pkgs lib;
+        nihil =
+        {
+            tokens = import ../theme/nihil.nix;
+            language = "en";
+            strings = i18n.en;
+        };
+    };
 
     configQml = pkgs.runCommand "Config.qml" { nativeBuildInputs = [ pkgs.jq ]; } ''
         rules=$(find -L ${pkgs.xkeyboard_config} -name base.lst -print -quit)
@@ -52,11 +65,17 @@ let
         cp ${../home/shell/components/Surface.qml} $out/components/Surface.qml
         cp ${../home/shell/components/KeyButton.qml} $out/components/KeyButton.qml
         cp ${../home/shell/components/Field.qml} $out/components/Field.qml
+        cp ${../home/shell/components/TextMenu.qml} $out/components/TextMenu.qml
         cp ${../home/shell/components/Choice.qml} $out/components/Choice.qml
         cp ${../home/shell/components/FocusRing.qml} $out/components/FocusRing.qml
         cp ${../home/shell/components/Logo.qml} $out/components/Logo.qml
+        cp ${../home/shell/components/Ico.qml} $out/components/Ico.qml
+        cp ${../home/shell/components/ListRow.qml} $out/components/ListRow.qml
+        cp ${../home/shell/components/Alert.qml} $out/components/Alert.qml
+        cp ${../home/shell/components/Steps.qml} $out/components/Steps.qml
         cp ${import ../theme/shaders.nix { inherit pkgs; }}/surface.*.qsb $out/shaders/
         cp ${qml.tokens} $out/theme/Tokens.qml
+        cp ${qml.lang} $out/config/Lang.qml
         cp ${configQml} $out/config/Config.qml
     '';
 
@@ -157,7 +176,7 @@ in
         # A tree with changes has no revision: the image would install GitHub's default branch.
         "nihil/rev".text = nihil.rev or (lib.warn "An image from a tree with changes installs GitHub's default branch, not this tree." "");
         # The installer's words, both modes', in theme/i18n.nix with the shell's.
-        "nihil/strings.json".text = builtins.toJSON (import ../theme/i18n.nix);
+        "nihil/strings.json".text = builtins.toJSON i18n;
     };
 
     hardware.graphics.enable = true;
@@ -180,7 +199,8 @@ in
 
     services.getty.helpLine = lib.mkForce ''
 
-        NIHIL installer. nihil-installer opens it, sudo nihil-install in text; nmtui connects to a network.
+        ${i18n.en.isoHelp}
+        ${i18n.es.isoHelp}
     '';
 
     system.stateVersion = "26.05";

@@ -14,9 +14,9 @@ Item {
     Column {
         id: words
         anchors.left: parent.left
-        anchors.leftMargin: 16
+        anchors.leftMargin: Tokens.rowPadding
         anchors.right: holder.left
-        anchors.rightMargin: 16
+        anchors.rightMargin: Tokens.rowPadding
         anchors.verticalCenter: parent.verticalCenter
         spacing: 3
 
@@ -24,7 +24,7 @@ Item {
             width: parent.width
             text: root.title
             color: Tokens.dim
-            font.pixelSize: 15
+            font.pixelSize: Tokens.textLarge
         }
 
         Txt {
@@ -34,14 +34,14 @@ Item {
             color: Tokens.muted
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
-            font.pixelSize: 12
+            font.pixelSize: Tokens.textCaption
         }
     }
 
     Item {
         id: holder
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: Tokens.rowPadding
         anchors.verticalCenter: parent.verticalCenter
         width: childrenRect.width
         height: childrenRect.height

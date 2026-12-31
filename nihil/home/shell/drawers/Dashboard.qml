@@ -33,9 +33,9 @@ Item {
     ColumnLayout {
         id: layout
         anchors.fill: parent
-        anchors.leftMargin: 32
-        anchors.rightMargin: 32
-        anchors.topMargin: 22
+        anchors.leftMargin: Tokens.drawerPadding
+        anchors.rightMargin: Tokens.drawerPadding
+        anchors.topMargin: Tokens.drawerPaddingTop
         anchors.bottomMargin: 24
         spacing: 16
 
@@ -51,7 +51,7 @@ Item {
                 spacing: 4
 
                 Label {
-                    text: "ex nihilo"
+                    text: Tokens.motto
                     font.italic: true
                 }
 
@@ -64,7 +64,7 @@ Item {
                     Layout.fillWidth: true
                     text: Case.sentence(clock.date.toLocaleString(Qt.locale(Lang.locale), Lang.dateLong))
                     color: Tokens.dim
-                    font.pixelSize: 15
+                    font.pixelSize: Tokens.textLarge
                 }
 
                 Item {
@@ -111,7 +111,7 @@ Item {
                         Txt {
                             Layout.fillWidth: true
                             text: Media.title
-                            font.pixelSize: 17
+                            font.pixelSize: Tokens.textLarge
                             font.weight: Font.Medium
                         }
 
@@ -124,7 +124,6 @@ Item {
 
                         MediaKeys {
                             Layout.topMargin: 6
-                            size: 32
                         }
                     }
                 }
@@ -164,18 +163,21 @@ Item {
                 Layout.fillHeight: true
                 spacing: 10
 
-                Row {
-                    spacing: 6
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
 
-                    Dial { width: 82; height: 82; value: SysStats.cpu; text: String(Math.round(SysStats.cpu * 100)); label: "CPU" }
-                    Dial { width: 82; height: 82; value: SysStats.mem; text: String(Math.round(SysStats.mem * 100)); label: "RAM" }
+                    Dial { Layout.preferredWidth: 82; Layout.preferredHeight: 82; value: SysStats.cpu; text: String(Math.round(SysStats.cpu * 100)); label: "CPU" }
+                    Item { Layout.fillWidth: true; Layout.minimumWidth: 6 }
+                    Dial { Layout.preferredWidth: 82; Layout.preferredHeight: 82; value: SysStats.mem; text: String(Math.round(SysStats.mem * 100)); label: "RAM" }
+                    Item { Layout.fillWidth: true; Layout.minimumWidth: 6 }
                     Dial {
-                        width: 82
-                        height: 82
-                        value: Math.min(1, SysStats.temp / 100)
-                        text: String(Math.round(SysStats.temp))
+                        Layout.preferredWidth: 82
+                        Layout.preferredHeight: 82
+                        value: SysStats.tempKnown ? Math.min(1, SysStats.temp / 100) : 0
+                        text: SysStats.tempKnown ? String(Math.round(SysStats.temp)) : "--"
                         label: "°C"
-                        alert: SysStats.temp >= 90
+                        alert: SysStats.tempKnown && SysStats.temp >= 90
                     }
                 }
 

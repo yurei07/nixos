@@ -14,7 +14,7 @@ Rectangle {
 
     implicitWidth: size
     implicitHeight: size
-    radius: 14
+    radius: Tokens.radiusCard
     color: Tokens.ink
 
     onRowsChanged: dots.requestPaint()

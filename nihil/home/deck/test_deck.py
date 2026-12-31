@@ -59,9 +59,9 @@ elif args[:2] == ["tasks", "syncFile"]:
     board["cards"].append({"id": "a", "text": "Desk", "column": 0, "textStamp": 1, "placeStamp": 1})
     board["now"] = 5
     print(json.dumps(board))
-elif args[:2] == ["toggles", "state"] or (args[:1] in (["caffeine"], ["night"]) and args[1:] in (["on"], ["off"], ["toggle"])):
+elif args[:2] == ["toggles", "state"] or (args[:1] in (["caffeine"], ["night"], ["dnd"]) and args[1:] in (["on"], ["off"], ["toggle"])):
     path = os.environ["DECK_LOG"] + ".toggles"
-    state = json.load(open(path)) if os.path.exists(path) else {"caffeine": False, "night": False}
+    state = json.load(open(path)) if os.path.exists(path) else {"caffeine": False, "night": False, "dnd": False}
     if args[0] == "toggles":
         print(json.dumps(state))
     else:
@@ -342,7 +342,7 @@ class AddressesTest(Base):
         self.assertEqual(deck.addresses(self.config["ip"]), ["192.168.1.20", "100.64.0.7"])
 
 
-class ServerTest(Base):
+class Served(Base):
     def setUp(self):
         super().setUp()
         state = os.path.join(self.folder, "state")
@@ -376,6 +376,8 @@ class ServerTest(Base):
         self.phone.token = body["token"]
         return body
 
+
+class ServerTest(Served):
     def test_pairing_waits_for_the_computer(self):
         # The right code only asks: denied, or not answered in time, nothing is paired.
         reply = self.deck.control({"op": "pair"})
@@ -462,12 +464,16 @@ class ServerTest(Base):
         self.assertEqual(self.phone.request("POST", "/v1/night", {"action": "on"}), (200, {"on": True}))
         self.assertEqual(self.phone.request("POST", "/v1/night", {"action": "toggle"}), (200, {"on": False}))
         self.assertEqual(self.phone.request("POST", "/v1/caffeine", {"action": "sudo"})[0], 400)
+        self.assertEqual(self.phone.request("POST", "/v1/dnd", {"action": "on"}), (200, {"on": True}))
+        self.assertEqual(self.phone.request("POST", "/v1/dnd", {"action": "toggle"}), (200, {"on": False}))
+        self.assertEqual(self.phone.request("POST", "/v1/dnd", {"action": "toggle"}), (200, {"on": True}))
+        self.assertEqual(self.phone.request("POST", "/v1/dnd", {"action": "status"})[0], 400)
 
         status, body = self.phone.request("GET", "/v1/state")
         self.assertEqual(status, 200)
         self.assertEqual(body["media"]["title"], "Song")
         self.assertEqual(body["volume"], {"level": 45, "muted": False})
-        self.assertEqual((body["caffeine"], body["night"]), (True, False))
+        self.assertEqual((body["caffeine"], body["night"], body["dnd"]), (True, False, True))
 
         calls = self.logged()
         self.assertIn("ipc apps launch zen-beta", calls)
@@ -478,6 +484,8 @@ class ServerTest(Base):
         self.assertIn("ipc session lock", calls)
         self.assertIn("ipc caffeine toggle", calls)
         self.assertNotIn("ipc caffeine sudo", calls)
+        self.assertIn("ipc dnd on", calls)
+        self.assertNotIn("ipc dnd status", calls)
         self.assertFalse(any("shadow" in call or "rm -rf" in call for call in calls))
 
         self.assertEqual(self.phone.request("GET", "/v1/nothing")[0], 404)
@@ -522,6 +530,39 @@ class ServerTest(Base):
         self.assertEqual((status, newer["name"], newer["kind"]), (200, "note", "file"))
         self.assertNotEqual(newer["id"], item["id"])
         self.assertEqual(sorted(os.listdir(self.deck.vector.slot("out"))), [".item.json", "note"])
+
+    def test_probe_measures_both_ways(self):
+        self.assertEqual(self.phone.request("GET", "/v1/probe?bytes=10"), (401, {"error": "unpaired"}))
+        self.pair()
+        status, data = self.phone.request("GET", "/v1/probe?bytes=300000")
+        self.assertEqual((status, data), (200, bytes(300000)))
+        self.assertEqual(self.phone.last.getheader("Cache-Control"), "no-store")
+        self.assertEqual(self.phone.request("GET", "/v1/probe"), (200, b""))
+        self.assertEqual(len(self.phone.request("GET", "/v1/probe?bytes=99999999")[1]), deck.PROBE_MAX)
+        for wrong in ("-1", "lots"):
+            self.assertEqual(self.phone.request("GET", "/v1/probe?bytes=" + wrong), (400, {"error": "invalid"}))
+        self.assertEqual(self.phone.send("/v1/probe", bytes(200000), {}), (200, {"bytes": 200000}))
+        self.addCleanup(setattr, deck, "PROBE_MAX", deck.PROBE_MAX)
+        deck.PROBE_MAX = 10
+        self.assertEqual(self.phone.send("/v1/probe", b"x" * 11, {}), (413, {"error": "big"}))
+
+    def test_probe_keeps_the_connection(self):
+        # Measured warm: the probe leaves the connection open for the next request.
+        self.pair()
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        connection = http.client.HTTPSConnection("127.0.0.1", self.deck.port, context=context, timeout=10)
+        self.addCleanup(connection.close)
+        headers = {"Authorization": "Bearer " + self.phone.token}
+        connection.request("POST", "/v1/probe", body=bytes(5000), headers=headers)
+        self.assertEqual(json.loads(connection.getresponse().read()), {"bytes": 5000})
+        sock = connection.sock
+        connection.request("GET", "/v1/probe?bytes=5000", headers=headers)
+        self.assertEqual(connection.getresponse().read(), bytes(5000))
+        connection.request("GET", "/v1/hello")
+        self.assertEqual(json.loads(connection.getresponse().read()), {"deck": deck.API})
+        self.assertIs(connection.sock, sock)
 
     def test_vector_from_the_phone(self):
         self.pair()
@@ -624,7 +665,9 @@ class ServerTest(Base):
         self.assertEqual(self.phone.request("GET", "/v1/apps")[0], 503)
         self.assertEqual(self.phone.request("POST", "/v1/media", {"action": "next"})[0], 503)
         self.assertEqual(self.phone.request("POST", "/v1/night", {"action": "toggle"})[0], 503)
+        self.assertEqual(self.phone.request("POST", "/v1/dnd", {"action": "on"})[0], 503)
         self.assertNotIn("caffeine", self.phone.request("GET", "/v1/state")[1])
+        self.assertNotIn("dnd", self.phone.request("GET", "/v1/state")[1])
 
     def test_icons(self):
         theme = os.path.join(self.folder, "share", "icons", "Test-Theme", "48x48", "apps")
@@ -935,9 +978,17 @@ class ServerTest(Base):
         self.deck.uploading.clear()
         deck.VECTOR_SPARE = shutil.disk_usage(self.folder).total
         self.assertEqual(self.phone.send("/v1/vector", b"x", {"Content-Type": "text/plain"}), (507, {"error": "full"}))
+        self.assertEqual(self.idle(), set())
         deck.VECTOR_SPARE = 0
         self.assertEqual(self.phone.send("/v1/vector", b"x", {"Content-Type": "text/plain"})[0], 200)
-        self.assertEqual(self.deck.uploading, set())
+        self.assertEqual(self.idle(), set())
+
+    def idle(self, seconds=5):
+        """Who is still sending to Vector once it empties, or after [seconds]: the request's thread lets go after its answer."""
+        end = time.monotonic() + seconds
+        while self.deck.uploading and time.monotonic() < end:
+            time.sleep(0.01)
+        return set(self.deck.uploading)
 
     def test_a_notifications_body_as_written(self):
         self.deck.session.notify("A <b>title</b>", "Forget <img src=x> & go")
@@ -1290,16 +1341,193 @@ class BluetoothTest(Base):
         asking.join(10)
         status, paired = answer["reply"]
         self.assertEqual(status, 200)
-        self.assertEqual(paired["ble"], server.deck.ble)
+        # Paired as a device not updated: told the pin's UUID too, which it looks for.
+        key = deck.b64url(server.deck.ble_key())
+        self.assertEqual(paired["ble"], {"psm": 129, "key": key, "epoch": 900, "uuid": server.deck.ble["uuid"]})
         phone.token = paired["token"]
         status, state_now = phone.request("GET", "/v1/state")
         self.assertEqual(status, 200)
-        self.assertEqual(state_now["ble"], server.deck.ble)
+        self.assertEqual(state_now["ble"], paired["ble"])
         # Devices says the phone came over Bluetooth, until it comes over the network again.
         listed = lambda: [device["bluetooth"] for device in server.deck.control({"op": "devices"})["devices"]]
         self.assertEqual(listed(), [True])
         self.assertEqual(Phone(server.deck.port, server.deck.pin, phone.token).request("GET", "/v1/state")[0], 200)
         self.assertEqual(listed(), [False])
+
+
+
+class RotationTest(unittest.TestCase):
+    """The rotating UUID, with the vectors the phone's and the watch's tests have too."""
+    KEY = bytes(range(32))
+    KEY2 = hashlib.sha256(b"another key").digest()
+
+    def test_vectors(self):
+        self.assertEqual(deck.ble_uuid("UxUkvmf2BcRUymzV2yJtiwhrxiq9VYmk2jUr4vfOsmg"), "adb45a20-b3d3-8038-9135-e156a8d84e75")
+        for key, epoch, made in [(self.KEY, 0, "c0544d9a-fc20-827d-af31-7b510328f7af"),
+                                 (self.KEY, 1, "09aa89f7-be56-8b63-9eb1-bc2efca99439"),
+                                 (self.KEY, 1996000, "0aad18c7-6e4b-8e26-bf54-54c6e5498078"),
+                                 (self.KEY, 1996001, "27c2cb4d-731b-8f61-93a8-d65f07e6aa20"),
+                                 (self.KEY, 2 ** 32, "b5f9d2df-344e-86ab-8cda-daf8fbcf77bb"),
+                                 (self.KEY2, 1996000, "934d06bf-99a9-8979-aa4f-b21e5ffdedbb")]:
+            self.assertEqual(deck.ble_uuid_at(key, epoch), made)
+
+    def test_epochs(self):
+        for moment, epoch in [(0, 0), (899, 0), (900, 1), (1796400000, 1996000), (1796400899.9, 1996000), (1796400900, 1996001)]:
+            self.assertEqual(deck.ble_epoch(moment), epoch)
+
+
+class BluetoothKeyTest(Served):
+    def setUp(self):
+        super().setUp()
+        self.deck.ble = {"uuid": deck.ble_uuid(self.deck.pin), "psm": 129}
+
+    def pair_as(self, name, ble=True):
+        reply = self.deck.control({"op": "pair"})
+        self.answering()
+        status, body = self.phone.request("POST", "/v1/pair", {"code": reply["code"], "device": name, **({"ble": 2} if ble else {})})
+        self.assertEqual(status, 200, body)
+        return body
+
+    def key_file(self):
+        """The key announced now, and every key kept, as the file has them."""
+        with open(os.path.join(self.folder, "state", "ble-key")) as file:
+            found = json.load(file)
+        return found["keys"][str(found["now"])], found["keys"]
+
+    def announced(self, epoch):
+        """What the computer announces in an epoch, as start_bluetooth builds it."""
+        legacy = self.deck.ble["uuid"] if self.deck.legacy() else None
+        return {deck.ble_uuid_at(self.deck.ble_key(), epoch), legacy, *self.deck.ble_before(epoch)} - {None}
+
+    @staticmethod
+    def looked_for(key, epoch):
+        """What a device with key looks for, a clock off by an epoch either way."""
+        raw = base64.urlsafe_b64decode(key + "=" * (-len(key) % 4))
+        return {deck.ble_uuid_at(raw, at) for at in (epoch - 1, epoch, epoch + 1)}
+
+    def test_the_key_goes_only_inside_tls_and_with_a_token(self):
+        self.assertEqual(self.phone.request("GET", "/v1/hello"), (200, {"deck": deck.API}))
+        self.assertEqual(self.phone.request("GET", "/v1/state"), (401, {"error": "unpaired"}))
+        code = self.deck.control({"op": "pair"})
+        self.assertEqual(code["ble"], self.deck.ble)
+        self.assertIn("ble=" + self.deck.ble["uuid"], code["uri"])
+        self.deck.control({"op": "cancel"})
+        paired = self.pair_as("Phone")
+        key = paired["ble"]["key"]
+        self.assertRegex(key, r"^[A-Za-z0-9_-]{43}$")
+        self.assertEqual(key, self.key_file()[0])
+        self.assertEqual(deck.b64url(self.deck.ble_key()), key)
+        self.assertEqual(os.stat(os.path.join(self.folder, "state", "ble-key")).st_mode & 0o777, 0o600)
+        self.assertEqual(paired["ble"], {"psm": 129, "key": key, "epoch": 900})
+        status, state = self.phone.request("GET", "/v1/state?ble=2", token=paired["token"])
+        self.assertEqual((status, state["ble"]), (200, paired["ble"]))
+        for op in ("devices", "status", "pair"):
+            self.assertNotIn(key, json.dumps(self.deck.control({"op": op})))
+        with open(os.path.join(self.folder, "state", "devices.json")) as file:
+            self.assertNotIn(key, file.read())
+
+    def test_the_pins_uuid_goes_once_every_device_has_the_key(self):
+        old = self.pair_as("Old", ble=False)
+        self.assertEqual(old["ble"]["uuid"], self.deck.ble["uuid"])
+        self.assertEqual(self.phone.request("GET", "/v1/state", token=old["token"])[1]["ble"]["uuid"], self.deck.ble["uuid"])
+        new = self.pair_as("New")
+        self.assertEqual(new["ble"]["uuid"], self.deck.ble["uuid"])     # Old still looks for it
+        self.assertTrue(self.deck.legacy())
+        # Old, updated, asks for the rotating one: it has the key, and the pin's UUID goes.
+        status, state = self.phone.request("GET", "/v1/state?ble=2", token=old["token"])
+        self.assertEqual(status, 200)
+        self.assertNotIn("uuid", state["ble"])
+        self.assertEqual(state["ble"]["key"], new["ble"]["key"])
+        self.assertFalse(self.deck.legacy())
+        # A code open says it again, as the QR does, until it's closed.
+        self.deck.control({"op": "pair"})
+        self.assertTrue(self.deck.legacy())
+        self.assertEqual(self.phone.request("GET", "/v1/state", token=new["token"])[1]["ble"]["uuid"], self.deck.ble["uuid"])
+        self.deck.control({"op": "cancel"})
+        self.assertFalse(self.deck.legacy())
+        # Kept over a restart, with the key.
+        self.deck.devices.flush()
+        again = deck.make_server(self.config, os.path.join(self.folder, "state"), host="127.0.0.1")
+        self.addCleanup(again.server_close)
+        again.deck.ble = self.deck.ble
+        self.assertFalse(again.deck.legacy())
+        self.assertEqual(again.deck.ble_key(), self.deck.ble_key())
+
+    def test_a_device_gone_takes_the_key_with_it(self):
+        first = self.pair_as("Phone")
+        second = self.pair_as("Watch")
+        key = first["ble"]["key"]
+        self.assertEqual(second["ble"]["key"], key)
+        self.deck.control({"op": "forget", "id": second["device"]})
+        self.assertNotEqual(self.key_file()[0], key)
+        status, state = self.phone.request("GET", "/v1/state?ble=2", token=first["token"])
+        self.assertEqual(status, 200)
+        self.assertNotEqual(state["ble"]["key"], key)
+        self.assertEqual(state["ble"]["key"], self.key_file()[0])
+        renewed = state["ble"]["key"]
+        # Run out, as one not seen in TOKEN_DAYS is.
+        third = self.pair_as("Tablet")
+        self.assertEqual(third["ble"]["key"], renewed)
+        with self.deck.devices.lock:
+            next(item for item in self.deck.devices.items if item["id"] == third["device"])["seen"] = 0
+        self.assertNotEqual(self.phone.request("GET", "/v1/state?ble=2", token=first["token"])[1]["ble"]["key"], renewed)
+        # Only the key announced now is kept once every device has it.
+        self.assertEqual(self.deck.ble_before(deck.ble_epoch(deck.now())), [])
+        self.assertEqual(len(self.key_file()[1]), 1)
+
+    def test_the_key_before_is_announced_until_each_device_has_the_new_one(self):
+        phone = self.pair_as("Phone")
+        watch = self.pair_as("Watch")
+        tablet = self.pair_as("Tablet")
+        old = watch["ble"]["key"]
+        epoch = deck.ble_epoch(deck.now())
+        self.deck.control({"op": "forget", "id": tablet["device"]})
+        new = self.key_file()[0]
+        self.assertNotEqual(new, old)
+        # The watch, on Bluetooth alone, still finds the computer by the key it has.
+        self.assertTrue(self.announced(epoch) & self.looked_for(old, epoch))
+        self.assertEqual(self.deck.ble_before(epoch), [deck.ble_uuid_at(base64.urlsafe_b64decode(old + "="), epoch)])
+        self.assertEqual(self.phone.request("GET", "/v1/state?ble=2", token=phone["token"])[1]["ble"]["key"], new)
+        self.assertTrue(self.announced(epoch) & self.looked_for(old, epoch))     # the watch hasn't
+        # Kept over a restart, the key before with it.
+        self.deck.devices.flush()
+        again = deck.make_server(self.config, os.path.join(self.folder, "state"), host="127.0.0.1")
+        self.addCleanup(again.server_close)
+        self.assertEqual(again.deck.ble_before(epoch), self.deck.ble_before(epoch))
+        # Over the channel or the network, its next state gives it the new one, and the old goes.
+        self.assertEqual(self.phone.request("GET", "/v1/state?ble=2", token=watch["token"])[1]["ble"]["key"], new)
+        self.assertEqual(self.deck.ble_before(epoch), [])
+        self.assertEqual(list(self.key_file()[1].values()), [new])
+        self.assertFalse(self.announced(epoch) & self.looked_for(old, epoch))
+        self.assertTrue(self.announced(epoch) & self.looked_for(new, epoch))
+
+    def test_two_forgotten_in_a_row_leave_each_key_a_device_has(self):
+        phone = self.pair_as("Phone")
+        watch = self.pair_as("Watch")
+        first = watch["ble"]["key"]
+        self.deck.control({"op": "forget", "id": self.pair_as("Tablet")["device"]})
+        second = self.phone.request("GET", "/v1/state?ble=2", token=phone["token"])[1]["ble"]["key"]
+        self.deck.control({"op": "forget", "id": self.pair_as("Old phone")["device"]})
+        epoch = deck.ble_epoch(deck.now())
+        self.assertTrue(self.announced(epoch) & self.looked_for(first, epoch))
+        self.assertTrue(self.announced(epoch) & self.looked_for(second, epoch))
+        self.assertEqual(len(self.deck.ble_before(epoch)), 2)
+        # A device not updated isn't waited for: it goes by the pin's UUID.
+        self.pair_as("Older", ble=False)
+        self.assertEqual(len(self.deck.ble_before(epoch)), 2)
+
+    def test_a_device_that_unpairs_itself_leaves_the_key(self):
+        # The same watch paired again tells the computer to let the one before go: the key it was
+        # just given stays the one announced.
+        first = self.pair_as("Watch")
+        second = self.pair_as("Watch")
+        given = second["ble"]["key"]
+        self.assertEqual(self.phone.request("POST", "/v1/unpair", {}, token=first["token"]), (200, {"ok": True}))
+        self.assertEqual(deck.b64url(self.deck.ble_key()), given)
+        epoch = deck.ble_epoch(deck.now())
+        self.assertTrue(self.announced(epoch) & self.looked_for(given, epoch))
+        self.assertEqual(self.deck.ble_before(epoch), [])
+        self.assertFalse(self.deck.legacy())
 
 
 DBUS_DAEMON = shutil.which("dbus-daemon")
@@ -1312,6 +1540,8 @@ class FakeBluez:
     def __init__(self, address):
         self.address = address
         self.adverts = []        # (registrant, path, properties), one per registration
+        self.events = []         # ("register", path, UUID) and ("unregister", path), in order
+        self.live = {}           # path: UUID, what's announced now
         self.stop = False
 
     def serve(self):
@@ -1340,18 +1570,32 @@ class FakeBluez:
                                                       "GetAll", "s", ("org.bluez.LEAdvertisement1",))
                     reply = connection.send_and_get_reply(ask, timeout=5)
                     self.adverts.append((sender, path, reply.body[0]))
+                    self.live[path] = reply.body[0]["ServiceUUIDs"][1][0]
+                    self.events.append(("register", path, self.live[path]))
+                    connection.send(deck.jeepney.new_method_return(message))
+                elif member == "UnregisterAdvertisement":
+                    self.live.pop(message.body[0], None)
+                    self.events.append(("unregister", message.body[0]))
                     connection.send(deck.jeepney.new_method_return(message))
 
     def release(self):
         sender, path, _ = self.adverts[-1]
+        self.live.pop(path, None)
         self.connection.send(deck.jeepney.new_method_call(deck.jeepney.DBusAddress(path, bus_name=sender, interface="org.bluez.LEAdvertisement1"), "Release"))
 
 
 @unittest.skipIf(deck.jeepney is None or DBUS_DAEMON is None, "needs jeepney and dbus-daemon")
 class AdvertTest(unittest.TestCase):
+    KEY = bytes(range(32))
+
     def setUp(self):
         self.addCleanup(setattr, deck, "BLE_RETRY", deck.BLE_RETRY)
+        self.addCleanup(setattr, deck, "BLE_CHECK", deck.BLE_CHECK)
         deck.BLE_RETRY = 0.2
+        deck.BLE_CHECK = 0.05
+        self.moment = 1796400000
+        self.legacy = None
+        self.before = []
         self.bus = subprocess.Popen([DBUS_DAEMON, "--session", "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
         self.addCleanup(self.bus.stdout.close)
         self.addCleanup(self.bus.wait)
@@ -1370,19 +1614,59 @@ class AdvertTest(unittest.TestCase):
             time.sleep(0.05)
         return False
 
-    def test_announced_with_the_uuid_alone_and_again_when_dropped(self):
-        advert = deck.Advert(deck.ble_uuid(BluetoothTest.PIN), bus=self.address)
+    def advert(self):
+        advert = deck.Advert(lambda epoch: deck.ble_uuid_at(self.KEY, epoch), lambda: self.legacy,
+                             lambda epoch: [deck.ble_uuid_at(key, epoch) for key in self.before], bus=self.address, clock=lambda: self.moment)
         threading.Thread(target=advert.run, daemon=True).start()
+        return advert
+
+    def test_announced_with_the_uuid_alone_and_again_when_dropped(self):
+        advert = self.advert()
         self.assertTrue(self.until(lambda: len(self.bluez.adverts) == 1))
         _, path, properties = self.bluez.adverts[0]
-        self.assertEqual(path, deck.Advert.PATH)
+        self.assertEqual(path, deck.Advert.ROTATING)
         self.assertEqual(properties["Type"], ("s", "peripheral"))
-        self.assertEqual(properties["ServiceUUIDs"], ("as", [deck.ble_uuid(BluetoothTest.PIN)]))
+        self.assertEqual(properties["ServiceUUIDs"], ("as", ["0aad18c7-6e4b-8e26-bf54-54c6e5498078"]))
         self.assertNotIn("LocalName", properties)
         self.assertTrue(self.until(lambda: advert.registered))
         self.bluez.release()
         self.assertTrue(self.until(lambda: len(self.bluez.adverts) == 2))
 
+    def test_a_new_epoch_is_a_new_advertisement(self):
+        self.moment = 1796400899
+        self.advert()
+        self.assertTrue(self.until(lambda: self.bluez.live.get(deck.Advert.ROTATING) == "0aad18c7-6e4b-8e26-bf54-54c6e5498078"))
+        self.moment = 1796400900
+        self.assertTrue(self.until(lambda: self.bluez.live.get(deck.Advert.ROTATING) == "27c2cb4d-731b-8f61-93a8-d65f07e6aa20"))
+        # Withdrawn and registered again, never changed in place: the kernel's new instance has a new address.
+        self.assertEqual(self.bluez.events, [("register", deck.Advert.ROTATING, "0aad18c7-6e4b-8e26-bf54-54c6e5498078"),
+                                             ("unregister", deck.Advert.ROTATING),
+                                             ("register", deck.Advert.ROTATING, "27c2cb4d-731b-8f61-93a8-d65f07e6aa20")])
+
+    def test_the_pins_uuid_only_while_wanted(self):
+        legacy = deck.ble_uuid(BluetoothTest.PIN)
+        self.legacy = legacy
+        self.advert()
+        self.assertTrue(self.until(lambda: self.bluez.live == {deck.Advert.ROTATING: "0aad18c7-6e4b-8e26-bf54-54c6e5498078",
+                                                               deck.Advert.LEGACY: legacy}))
+        self.legacy = None
+        self.assertTrue(self.until(lambda: deck.Advert.LEGACY not in self.bluez.live))
+        time.sleep(0.3)
+        self.assertEqual(self.bluez.live, {deck.Advert.ROTATING: "0aad18c7-6e4b-8e26-bf54-54c6e5498078"})
+        self.assertEqual([event for event in self.bluez.events if event[1] == deck.Advert.ROTATING],
+                         [("register", deck.Advert.ROTATING, "0aad18c7-6e4b-8e26-bf54-54c6e5498078")])
+
+
+    def test_the_key_before_while_a_device_has_it(self):
+        self.before = [RotationTest.KEY2]
+        self.advert()
+        before = deck.Advert.BEFORE + "0"
+        self.assertTrue(self.until(lambda: self.bluez.live == {deck.Advert.ROTATING: "0aad18c7-6e4b-8e26-bf54-54c6e5498078",
+                                                               before: "934d06bf-99a9-8979-aa4f-b21e5ffdedbb"}))
+        self.before = []
+        self.assertTrue(self.until(lambda: before not in self.bluez.live))
+        time.sleep(0.3)
+        self.assertEqual(self.bluez.live, {deck.Advert.ROTATING: "0aad18c7-6e4b-8e26-bf54-54c6e5498078"})
 
 if __name__ == "__main__":
     unittest.main()

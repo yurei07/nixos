@@ -65,62 +65,43 @@ Item {
         Repeater {
             model: root.pages
 
-            Surface {
+            ListRow {
                 id: item
 
                 required property var modelData
-                readonly property bool chosen: root.current.name === modelData.name
 
-                x: -14
-                width: side.width + 14
-                height: 36
-                radius: 10
-                color: item.chosen ? Tokens.raised : navArea.containsMouse ? Tokens.surface : "transparent"
+                x: -16
+                width: side.width + 16
+                title: item.modelData.title
+                chosen: root.current.name === item.modelData.name
+                activeFocusOnTab: false
+                focused: side.activeFocus && item.chosen
 
                 Accessible.role: Accessible.PageTab
-                Accessible.name: item.modelData.title
                 Accessible.selectable: true
                 Accessible.selected: item.chosen
-                Accessible.onPressAction: Machine.page = item.modelData.name
 
-                Behavior on color { ColorAnimation { duration: Tokens.animFast } }
-
-                FocusRing {
-                    shown: side.activeFocus && item.chosen
-                    round: item.radius
-                }
-
-                Txt {
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 14
-                    text: item.modelData.title
-                    color: item.chosen || navArea.containsMouse ? Tokens.ink : Tokens.dim
-
-                    Behavior on color { ColorAnimation { duration: Tokens.animFast } }
-                }
-
-                MouseArea {
-                    id: navArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Machine.page = item.modelData.name
-                }
+                onClicked: Machine.page = item.modelData.name
             }
         }
     }
 
+    // Its middle on the line of the logo's and the title's, 43 from the top.
     CircleButton {
+        id: closer
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 20
-        size: 32
+        anchors.topMargin: 25
+        anchors.rightMargin: 20
         glyph: Icons.close
         label: Lang.welClose
         onClicked: Machine.hide()
     }
 
+    // The page and the bar end where the close button's column starts, the rows' lines with the
+    // bar's, so what scrolls never goes under the button; the line beside it is in that column.
     Loader {
+        id: sheet
         anchors.left: side.right
         anchors.leftMargin: 36
         anchors.right: parent.right
@@ -132,12 +113,20 @@ Item {
         source: Qt.resolvedUrl(root.current.file)
     }
 
+    Scroller {
+        target: sheet.item as Flickable
+        anchors.horizontalCenter: closer.horizontalCenter
+        anchors.top: closer.bottom
+        anchors.topMargin: 12
+        anchors.bottom: sheet.bottom
+    }
+
     ApplyBar {
         id: bar
         anchors.left: side.right
         anchors.leftMargin: 36
         anchors.right: parent.right
-        anchors.rightMargin: 28
+        anchors.rightMargin: 64
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 18
     }

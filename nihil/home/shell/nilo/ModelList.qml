@@ -52,7 +52,7 @@ Column {
         Rectangle {
             id: warn
             anchors.left: parent.left
-            anchors.leftMargin: 18
+            anchors.leftMargin: Tokens.rowPadding
             anchors.verticalCenter: parent.verticalCenter
             width: 6
             height: 6
@@ -63,8 +63,8 @@ Column {
                 running: Nilo.startingOllama
                 loops: Animation.Infinite
                 onRunningChanged: if (!running) warn.opacity = 1
-                NumberAnimation { to: 0.2; duration: 420 }
-                NumberAnimation { to: 1; duration: 420 }
+                NumberAnimation { to: 0.2; duration: Tokens.animPulse }
+                NumberAnimation { to: 1; duration: Tokens.animPulse }
             }
         }
 
@@ -76,13 +76,13 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: Nilo.startingOllama ? Lang.niloOllamaStarting : Lang.niloOllamaDown
             color: Tokens.dim
-            font.pixelSize: 13
+            font.pixelSize: Tokens.textSmall
         }
 
         KeyButton {
             id: startButton
             anchors.right: parent.right
-            anchors.rightMargin: 16
+            anchors.rightMargin: Tokens.rowPadding
             anchors.verticalCenter: parent.verticalCenter
             visible: !Nilo.startingOllama
             text: Lang.niloStartOllama
@@ -113,7 +113,7 @@ Column {
 
             width: root.width
             height: 54
-            radius: 14
+            radius: Tokens.radiusRow
             color: root.current === index || area.containsMouse ? Tokens.raised : "transparent"
 
             MouseArea {
@@ -130,7 +130,7 @@ Column {
             Led {
                 id: led
                 anchors.left: parent.left
-                anchors.leftMargin: 16
+                anchors.leftMargin: Tokens.rowPadding
                 anchors.verticalCenter: parent.verticalCenter
                 on: row.selected
             }
@@ -147,7 +147,7 @@ Column {
                     width: parent.width
                     text: row.modelData.label
                     color: row.selected ? Tokens.ink : Tokens.dim
-                    font.pixelSize: 15
+                    font.pixelSize: Tokens.textLarge
                 }
 
                 Label {
@@ -161,7 +161,7 @@ Column {
             Row {
                 id: side
                 anchors.right: parent.right
-                anchors.rightMargin: 16
+                anchors.rightMargin: Tokens.rowPadding
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
 

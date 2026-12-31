@@ -11,6 +11,7 @@ FROST = 6.0
 SCATTER = 0.25
 HALO = 0.9
 WOBBLE = 1.5
+CAP = 0.09
 
 
 def round_box(px, py, hx, hy, r):
@@ -62,6 +63,12 @@ def smoothstep(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
+def capped(light):
+    # As in the shell's shaders: what comes through, its brightest channel no more than CAP and
+    # its hue kept, so muted text on the glass keeps 4.5:1 over the brightest dots.
+    return light * np.minimum(1.0, CAP / np.maximum(light.max(axis=-1, keepdims=True), 1e-4))
+
+
 def glass(img, out, cx, cy, hx, hy, r, scale):
     height, width = img.shape[:2]
     radius = r / scale
@@ -106,9 +113,9 @@ def glass(img, out, cx, cy, hx, hy, r, scale):
     frosted = sample(thin, ax, ay) * (1 - uneven) + sample(thick, ax, ay) * uneven
     frosted = frosted * (1 + (hash2(np.floor(lx * scale), np.floor(ly * scale)) - 0.5)[..., None] * 0.12)
     mixk = (smoothstep(0.08, 0.7, k) * clarity)[..., None]
-    behind = frosted + (clear - frosted) * mixk
+    behind = capped(frosted + (clear - frosted) * mixk)
 
-    wide = sample(blur(area, 0.42 * FROST * 2.2 * scale + 0.6 * FROST * scale), ax, ay)
+    wide = capped(sample(blur(area, 0.42 * FROST * 2.2 * scale + 0.6 * FROST * scale), ax, ay))
     col = behind * TRANSMISSION + wide * SCATTER * (0.35 + TRANSMISSION)
 
     edge = np.exp(-depth / (2.5 * scale))[..., None]
@@ -141,6 +148,13 @@ def flat(out, cx, cy, hx, hy, r, scale, fill, line):
     out[y0:y1, x0:x1] = out[y0:y1, x0:x1] * (1 - cover) + col * cover
 
 
+def column(width, scale, wide, ramp, darkness):
+    # How dark the login screen's column makes each x: black at most `darkness` across `wide` px
+    # in the middle, fading out over a `ramp` of that width at either side, as its gradient does.
+    x = (np.arange(width, dtype=np.float32) + 0.5 - width / 2) / scale
+    return np.clip((wide / 2 - np.abs(x)) / (wide * ramp), 0, 1) * darkness
+
+
 def colour(hex):
     return np.array([int(hex[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float32) / 255
 
@@ -153,14 +167,20 @@ def main():
     parser.add_argument("--field", nargs=3, type=float)
     parser.add_argument("--panel", nargs=5, type=float, metavar=("X", "Y", "W", "H", "R"))
     parser.add_argument("--flat", nargs=2, metavar=("FILL", "LINE"))
+    parser.add_argument("--dim", type=float, default=1.0)
+    parser.add_argument("--column", nargs=3, type=float, metavar=("WIDTH", "RAMP", "DARKNESS"))
     args = parser.parse_args()
 
-    img = np.asarray(Image.open(args.wallpaper).convert("RGB"), dtype=np.float32) / 255
+    # hyprlock darkens nothing, so the picture is the login screen's: the wallpaper dimmed, the
+    # glass made over that, and the column of text darker only around the glass, as there.
+    img = np.asarray(Image.open(args.wallpaper).convert("RGB"), dtype=np.float32) / 255 * args.dim
     height, width = img.shape[:2]
     sx = width / args.logical[0]
     sy = height / args.logical[1]
     scale = (sx + sy) / 2
     out = img.copy()
+    if args.column:
+        out *= 1 - column(width, sx, *args.column)[None, :, None]
 
     if args.field:
         fw, fh, up = args.field

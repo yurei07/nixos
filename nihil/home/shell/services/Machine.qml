@@ -17,6 +17,8 @@ Singleton {
 
     property bool shown: false
     property string page: "you"
+    // A part of the page to bring into view, for the page to take: "calendars", in Appearance.
+    property string section: ""
     property bool welcoming: false
     property string screen: ""
 
@@ -40,8 +42,10 @@ Singleton {
     property bool glass: false
 
     property var widgets: Config.widgetDefaults
-    // Where each widget was put on the desktop, by name: [x, y] from the desktop's top left,
-    // inside the frame. One with none goes where there's room.
+    // Where each widget was put on the desktop, by name, inside the frame: [x, y, "left" or
+    // "right", "top" or "bottom"], how far it is from the edges it's nearest to, so it keeps to
+    // them on a screen of another size; or, put there before, [x, y] from the top left. One with
+    // none goes where there's room.
     property var widgetPlaces: ({})
     // How big each is, by name: how many times its own size, or its width and height for one made
     // to any shape. One not there is as it comes.
@@ -193,6 +197,11 @@ Singleton {
     }
 
     function show(name: string, welcome: bool): void {
+        // Opened while widgets are arranged, when nothing is kept until that ends: they're kept as
+        // they are, as a click away from them does, so what changes here is kept as it's made and
+        // Esc on the desktop can't take it back.
+        if (root.arranging)
+            root.stopArranging(true);
         root.screen = Hyprland.focusedMonitor?.name ?? "";
         root.welcoming = welcome;
         // What the last password change came to isn't news on the next visit; one under way is.
@@ -205,13 +214,18 @@ Singleton {
             zones.running = true;
     }
 
+    function showCalendars(): void {
+        root.section = "calendars";
+        root.show("look", false);
+    }
+
     function hide(): void {
         if (!root.welcoming)
             root.shown = false;
     }
 
     function markWelcomed(): void {
-        Quickshell.execDetached([Config.cmd.sh, "-c", "mkdir -p \"$1\" && touch \"$1/welcomed\"", "sh", root.stateDir]);
+        Quickshell.execDetached([Config.cmd.sh, "-c", "install -d -m 700 \"$1\" && touch \"$1/welcomed\"", "sh", root.stateDir]);
     }
 
     function endWelcome(): void {
@@ -264,10 +278,16 @@ Singleton {
         root.setWidgetOptions(name, { [key]: value });
     }
 
-    // places: { name: [x, y] }, over what's kept.
+    // places: { name: place }, over what's kept.
     function placeWidgets(places: var): void {
         root.widgetPlaces = Object.assign({}, root.widgetPlaces, places);
         root.saveWidgets();
+    }
+
+    // The same places said another way, as the desktop works them out from those put there before
+    // they kept to edges: nothing moves, so they're written with whatever is kept next.
+    function restatePlaces(places: var): void {
+        root.widgetPlaces = Object.assign({}, root.widgetPlaces, places);
     }
 
     // How many times its size, or [width, height]; as it comes, it isn't kept.
@@ -407,11 +427,14 @@ Singleton {
         return taken > 0 ? "file://" + file.split("/").map(encodeURIComponent).join("/") + "?" + taken : "";
     }
 
-    // Qt reads PNG, JPEG, GIF and BMP by itself; a WebP one goes in as PNG.
-    readonly property string photoScript: 'mkdir -p "$(dirname "$2")" && '
+    // Qt reads PNG, JPEG, GIF and BMP by itself; a WebP one goes in as PNG. Only a file, of 50 MB
+    // at most, by what a link points at: a link to /dev/zero or a pipe would never end, filling the
+    // disk meanwhile. The copy stops there too, even if the file grew since it was looked at.
+    readonly property string photoScript: 'max=52428800; install -d -m 700 "$(dirname "$2")" && '
+        + '[ -f "$1" ] && [ "$(stat -Lc %s -- "$1")" -le $max ] && '
         + 'if [ "$(head -c 12 -- "$1" | tail -c 4)" = WEBP ]; then '
         + '"$3" -v error -y -f webp_pipe -i "file:$1" -frames:v 1 -c:v png -f image2pipe "file:$2.new"; '
-        + 'else cp -f -- "$1" "$2.new"; fi && mv -f -- "$2.new" "$2"'
+        + 'else head -c $max -- "$1" > "$2.new"; fi && mv -f -- "$2.new" "$2"'
 
     // From a widget, where it shows at once; dropped on the desktop, a new one where it fell, at
     // `at`; or from Files' Open with, which says it's done: the first one on with none, else a new one.
@@ -476,9 +499,10 @@ Singleton {
         }
     }
 
-    // The pictures there are, by the names of their widgets.
+    // The pictures there are, by the names of their widgets. The folder is the user's alone, as
+    // notes and pictures are in it: made so, or made so again if it was anyone's to read.
     Process {
-        command: [Config.cmd.sh, "-c", 'mkdir -p "$0" && cd "$0" || exit 0; for name in photo photo-*; do '
+        command: [Config.cmd.sh, "-c", 'install -d -m 700 "$0" && cd "$0" || exit 0; for name in photo photo-*; do '
                   + 'case "$name" in *[!a-z0-9-]*) continue ;; esac; [ -s "$name" ] && echo "$name"; done; true', root.stateDir]
         running: true
         stdout: StdioCollector {
@@ -502,6 +526,11 @@ Singleton {
 
     function setWallpaper(name: string): void {
         liveWallpaper(name);
+    }
+
+    // A wallpaper's name in the language in use; one of one's own, as its file is called.
+    function wallpaperName(name: string): string {
+        return Lang["wall" + name.charAt(0).toUpperCase() + name.slice(1)] ?? Case.sentence(name.replace(/[-_]/g, " "));
     }
 
     function setGlass(on: bool): void {

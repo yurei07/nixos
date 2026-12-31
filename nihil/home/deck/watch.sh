@@ -26,7 +26,8 @@ watches() {
     local serial state
     while read -r serial state _; do
         [ "$state" = device ] || continue
-        case $(adb -s "$serial" shell getprop ro.build.characteristics 2> /dev/null) in
+        # -n: adb's shell would read the rest of the list from this loop's input.
+        case $(adb -s "$serial" shell -n getprop ro.build.characteristics 2> /dev/null) in
             *watch*) echo "$serial" ;;
         esac
     done < <(adb devices | tail -n +2)
@@ -75,7 +76,8 @@ pair() {
         t watchFound "$pairing"; echo
     fi
     read -rp "$(t watchAskCode)" code
-    adb pair "$pairing" "$code" || fail "$(t watchPairFailed)"
+    # The code on adb's stdin, as adb asks for it: on no command line, where ps would show it.
+    printf '%s\n' "$code" | adb pair "$pairing" || fail "$(t watchPairFailed)"
     host=${pairing%:*}
     connect=$(wait_for _adb-tls-connect._tcp "$host" 20)
     if [ -z "$connect" ]; then
@@ -172,6 +174,13 @@ invite() {
     t watchInvited "$name"; echo
 }
 
+# The list goes through adb's stdin, so the watch's shell reads a $ in another service's name as
+# itself.
+services() {
+    # shellcheck disable=SC2016 # $list is the watch's, from the line it reads
+    printf '%s\n' "$2" | adb -s "$1" shell 'read -r list; settings put secure enabled_accessibility_services "$list"'
+}
+
 halo() {
     local serial=$1 service="$package/$package.system.HaloService" enabled
     t watchHalo; echo
@@ -179,8 +188,8 @@ halo() {
     enabled=$(adb -s "$serial" shell settings get secure enabled_accessibility_services | tr -d '\r')
     case ":$enabled:" in
         *":$service:"*) ;;
-        ":null:" | "::") adb -s "$serial" shell settings put secure enabled_accessibility_services "$service" ;;
-        *) adb -s "$serial" shell settings put secure enabled_accessibility_services "$enabled:$service" ;;
+        ":null:" | "::") services "$serial" "$service" ;;
+        *) services "$serial" "$enabled:$service" ;;
     esac
     adb -s "$serial" shell settings put secure accessibility_enabled 1
 }

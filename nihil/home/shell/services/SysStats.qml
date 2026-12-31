@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "ProcStat.js" as ProcStat
 
 Singleton {
     id: root
@@ -16,6 +17,8 @@ Singleton {
     property real cpu: 0            // 0..1
     property real mem: 0            // 0..1
     property real temp: 0           // degrees C
+    // Whether temp is a reading: with no sensor found, or while another is looked for, it isn't.
+    readonly property bool tempKnown: root.tempPath !== "" && root.temp > 0
     property real disk: 0           // 0..1, of the system's filesystem, for the system card
     property string iface: ""
     property real rx: 0             // bytes/s
@@ -130,12 +133,11 @@ Singleton {
         if (!root.measuring) return;
 
         stat.reload();
-        const cpuLine = stat.text().split("\n")[0].trim().split(/\s+/).slice(1).map(Number);
-        const idle = cpuLine[3] + (cpuLine[4] || 0);
-        const total = cpuLine.reduce((a, b) => a + b, 0);
-        if (root.lastCpu && total > root.lastCpu.total)
-            root.cpu = 1 - (idle - root.lastCpu.idle) / (total - root.lastCpu.total);
-        root.lastCpu = { idle: idle, total: total };
+        const times = ProcStat.cpu(stat.text());
+        const busy = root.lastCpu ? ProcStat.busy(root.lastCpu, times) : null;
+        if (busy !== null)
+            root.cpu = busy;
+        root.lastCpu = times;
 
         meminfo.reload();
         const mem = {};
@@ -156,6 +158,7 @@ Singleton {
                 root.tempSkip = root.tempPath;
                 root.tempMisses = 0;
                 root.tempPath = "";
+                root.temp = 0;
                 findTemp.running = true;
             }
         }

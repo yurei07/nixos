@@ -45,7 +45,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         height: 170
-        radius: 12
+        radius: Tokens.radiusCard
         color: Tokens.surface
         border.width: 1
         border.color: Tokens.line
@@ -65,7 +65,7 @@ Item {
                 text: Machine.log
                 color: Tokens.dim
                 font.family: Tokens.fontMono
-                font.pixelSize: 11
+                font.pixelSize: Tokens.textLabel
                 wrapMode: Text.WrapAnywhere
             }
         }
@@ -97,8 +97,6 @@ Item {
                 text: Machine.statusTitle
                 wrong: Machine.phase === "failed"
                 color: Tokens.ink
-                font.family: Tokens.fontSans
-                font.pixelSize: 14
             }
 
             Label {

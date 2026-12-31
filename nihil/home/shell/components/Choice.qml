@@ -73,11 +73,12 @@ Flow {
             Txt {
                 id: name
                 anchors.verticalCenter: parent.verticalCenter
+                // Centred by its line, it looks low.
                 anchors.verticalCenterOffset: -1
                 text: option.modelData.label
                 color: option.chosen ? Tokens.ink : area.containsMouse ? Tokens.dim : Tokens.muted
                 font.family: root.mono ? Tokens.fontMono : Tokens.fontSans
-                font.pixelSize: 13
+                font.pixelSize: Tokens.textSmall
 
                 Behavior on color { ColorAnimation { duration: Tokens.animFast } }
             }

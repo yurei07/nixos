@@ -6,6 +6,7 @@ Surface {
 
     property string text: ""
     property bool accent: false
+    // Armed: a second click does it. Ringed in red then, and never at rest.
     property bool danger: false
 
     signal clicked()
@@ -16,10 +17,10 @@ Surface {
     }
 
     implicitWidth: label.implicitWidth + 28
-    implicitHeight: 30
-    radius: 8
+    implicitHeight: 36
+    radius: Tokens.radiusControl
     activeFocusOnTab: true
-    color: danger ? Tokens.interrupt : accent ? Tokens.ink : area.containsMouse ? Tokens.raised : Tokens.surface
+    color: accent && !danger ? Tokens.ink : area.containsMouse ? Tokens.raised : Tokens.surface
     border.width: 1
     border.color: danger ? Tokens.interrupt : accent ? Tokens.ink : area.containsMouse ? Tokens.muted : Tokens.line
 
@@ -36,7 +37,7 @@ Surface {
         id: label
         anchors.centerIn: parent
         text: root.text
-        color: root.danger ? Tokens.ink : root.accent ? Tokens.black : area.containsMouse ? Tokens.ink : Tokens.dim
+        color: root.danger || (!root.accent && area.containsMouse) ? Tokens.ink : root.accent ? Tokens.black : Tokens.dim
     }
 
     FocusRing {

@@ -1,6 +1,8 @@
 import QtQuick
 import qs.theme
 
+// What went wrong, in ink after a red LED; or, when nothing did, a note in its own grey. The same
+// wherever it's said: Space Grotesk at 13.
 Item {
     id: root
 
@@ -9,6 +11,7 @@ Item {
     property color color: Tokens.muted
     property alias font: words.font
     property alias horizontalAlignment: words.horizontalAlignment
+    property alias wrapMode: words.wrapMode
 
     readonly property real indent: wrong ? 14 : 0
 
@@ -29,11 +32,13 @@ Item {
         color: Tokens.interrupt
     }
 
-    Label {
+    Txt {
         id: words
         x: root.indent
         width: root.width - root.indent
         text: root.text
         color: root.wrong ? Tokens.ink : root.color
+        font.pixelSize: Tokens.textSmall
+        elide: wrapMode === Text.NoWrap ? Text.ElideRight : Text.ElideNone
     }
 }

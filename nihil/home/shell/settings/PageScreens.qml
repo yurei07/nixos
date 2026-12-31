@@ -223,7 +223,7 @@ Flickable {
             visible: page.loaded && page.monitors.length === 0
             text: Lang.cfgScreenNone
             color: Tokens.muted
-            font.pixelSize: 13
+            font.pixelSize: Tokens.textSmall
         }
 
         Rectangle {
@@ -250,7 +250,7 @@ Flickable {
             Layout.topMargin: 18
             Layout.preferredHeight: 232
             visible: page.monitors.length > 0
-            radius: 12
+            radius: Tokens.radiusCard
             color: "transparent"
             border.width: 1
             border.color: Tokens.line
@@ -277,7 +277,7 @@ Flickable {
                 y: desk.originY + (desk.target?.y ?? 0) * desk.fit + 2
                 width: (desk.held?.w ?? 0) * desk.fit - 4
                 height: (desk.held?.h ?? 0) * desk.fit - 4
-                radius: 6
+                radius: Tokens.radiusSmall
                 color: "transparent"
                 border.width: 1
                 border.color: Tokens.ink
@@ -308,10 +308,11 @@ Flickable {
                     Behavior on width { NumberAnimation { duration: Tokens.animNormal; easing.type: Easing.OutCubic } }
                     Behavior on height { NumberAnimation { duration: Tokens.animNormal; easing.type: Easing.OutCubic } }
 
+                    // Two side by side show apart.
                     Surface {
                         anchors.fill: parent
                         anchors.margins: 2
-                        radius: 6
+                        radius: Tokens.radiusSmall
                         color: screen.picked ? Tokens.raised : Tokens.surface
                         border.width: 1
                         property color borderTint: screen.picked ? Tokens.ink : area.containsMouse ? Tokens.muted : Tokens.line
@@ -333,7 +334,7 @@ Flickable {
                     DotText {
                         anchors.centerIn: parent
                         text: String(screen.modelData.id + 1)
-                        font.pixelSize: Math.max(20, Math.min(46, screen.height * 0.42))
+                        font.pixelSize: Math.max(Tokens.dotSmall, Math.min(46, screen.height * 0.42))
                         color: screen.picked ? Tokens.ink : Tokens.muted
                     }
 
@@ -413,14 +414,14 @@ Flickable {
 
             Txt {
                 text: page.current?.name ?? ""
-                font.pixelSize: 16
+                font.pixelSize: Tokens.textLarge
             }
 
             Txt {
                 Layout.fillWidth: true
                 text: [page.current?.make, page.current?.model].filter(part => part).join(" ")
                 color: Tokens.muted
-                font.pixelSize: 13
+                font.pixelSize: Tokens.textSmall
             }
 
             Label {

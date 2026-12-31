@@ -15,7 +15,10 @@ Singleton {
     property string dev: ""
     property real checkedAt: 0
 
-    readonly property string summary: state === "behind" ? (behind === 1 ? Lang.updBehindOne : Lang.updBehind.arg(behind))
+    // Something newer on GitHub, on the branch pinned or on one rewritten since.
+    readonly property bool newer: state === "behind" || state === "diverged"
+    readonly property string summary: state === "behind" ? (behind === 0 ? Lang.updBehindSome : behind === 1 ? Lang.updBehindOne : Lang.updBehind.arg(behind))
+        : state === "diverged" ? Lang.updDiverged
         : state === "current" ? Lang.updCurrent.arg(pinned)
         : state === "offline" ? Lang.updOffline
         : state === "unknown" ? Lang.updUnknown

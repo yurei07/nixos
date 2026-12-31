@@ -24,7 +24,7 @@ Item {
     readonly property string hint: view === "failed" ? Lang.niloHintFailed
         : view === "off" || view === "starting" ? Lang.niloHintOff
         : (view === "intro" && intro.asking) || (view === "settings" && settings.asking) ? Lang.niloHintAuthorize
-        : view === "intro" ? Lang.niloHintIntro
+        : view === "intro" ? (intro.page > 0 ? Lang.niloHintIntroBack : Lang.niloHintIntro)
         : view === "settings" ? Lang.niloHintSettings
         : Nilo.confirm ? Lang.niloHintConfirm
         : Nilo.busy ? Lang.niloHintBusy : Lang.niloHint
@@ -95,6 +95,24 @@ Item {
         onTriggered: root.greeting = false
     }
 
+    // With a conversation going, a new one takes a second Ctrl+N or click within 3 s, as on the
+    // task board: the one going is gone with it.
+    function renew(): void {
+        if (Nilo.messages.count === 0 || armed === "new") {
+            armed = "";
+            Nilo.reset();
+            return;
+        }
+        armed = "new";
+        disarm.restart();
+    }
+
+    Timer {
+        id: disarm
+        interval: 3000
+        onTriggered: if (root.armed === "new") root.armed = ""
+    }
+
     Connections {
         target: Nilo
         function onConfirmChanged() {
@@ -153,7 +171,7 @@ Item {
             return false;
         }
         if (view === "chat") {
-            if ((event.modifiers & Qt.ControlModifier) && k === Qt.Key_N) { Nilo.reset(); return true; }
+            if ((event.modifiers & Qt.ControlModifier) && k === Qt.Key_N) { root.renew(); return true; }
             if ((event.modifiers & Qt.ControlModifier) && k === Qt.Key_C && Nilo.busy) { Nilo.stop(); return true; }
             if (k === Qt.Key_PageUp || k === Qt.Key_PageDown) { chat.scroll((k === Qt.Key_PageUp ? -0.8 : 0.8) * chat.height); return true; }
             if (k === Qt.Key_Up || k === Qt.Key_Down) { chat.scroll(k === Qt.Key_Up ? -60 : 60); return true; }
@@ -179,7 +197,7 @@ Item {
 
         DotText {
             text: "Nilo"
-            font.pixelSize: 20
+            font.pixelSize: Tokens.dotSmall
         }
 
         Row {
@@ -203,16 +221,15 @@ Item {
 
         CircleButton {
             glyph: Icons.plus
-            label: Lang.niloNew
-            size: 32
+            label: root.armed === "new" ? Lang.confirmAgain : Lang.niloNew
+            danger: root.armed === "new"
             visible: root.view === "chat" && Nilo.messages.count > 0
-            onClicked: Nilo.reset()
+            onClicked: root.renew()
         }
 
         CircleButton {
             glyph: Icons.cog
             label: Lang.cfgNiloSettings
-            size: 32
             visible: root.view === "chat" || root.view === "settings"
             filled: root.view === "settings"
             onClicked: root.page = root.page === "settings" ? "chat" : "settings"
@@ -291,7 +308,7 @@ Item {
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Lang.niloOff
-                font.pixelSize: 20
+                font.pixelSize: Tokens.textHeading
             }
 
             Txt {
@@ -299,7 +316,7 @@ Item {
                 text: Lang.niloOffHow
                 color: Tokens.muted
                 font.family: Tokens.fontMono
-                font.pixelSize: 12
+                font.pixelSize: Tokens.textCaption
             }
 
             KeyButton {
@@ -321,7 +338,7 @@ Item {
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Lang.niloFailed
-                font.pixelSize: 20
+                font.pixelSize: Tokens.textHeading
             }
 
             Txt {
@@ -329,7 +346,7 @@ Item {
                 text: Lang.niloFailedHow.arg(Nilo.exitCode)
                 color: Tokens.muted
                 font.family: Tokens.fontMono
-                font.pixelSize: 12
+                font.pixelSize: Tokens.textCaption
             }
 
             KeyButton {

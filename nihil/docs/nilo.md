@@ -33,7 +33,7 @@ user and Ollama's (nftables, `meta skuid`).
 | `?` in the launcher | The same, typed: `?what's a flake` |
 | Enter / Esc | Ask / close (an answer goes on) |
 | `ctrl + c` | Stop the answer |
-| `ctrl + n` | New conversation |
+| `ctrl + n` twice | New conversation |
 | The eyes in the bar | The model is in memory; click to open |
 
 **Away from the launcher.** Close it while Nilo answers and the answer goes on. When it

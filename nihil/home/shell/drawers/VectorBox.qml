@@ -12,7 +12,7 @@ Item {
     property string shownText: ""
     property var going: ({ kind: "" })
     readonly property bool has: (root.shown.id ?? "") !== ""
-    readonly property real radius: 14
+    readonly property real radius: Tokens.radiusCard
     readonly property real pitch: 7
     // Its keys show under the pointer, and with the focus: Tab, or a touch held.
     readonly property bool over: pointer.containsMouse || dropArea.containsDrag || keys.hovered || root.activeFocus
@@ -145,8 +145,8 @@ Item {
 
     ParallelAnimation {
         id: arrive
-        NumberAnimation { target: content; property: "scale"; from: 0.82; to: 1; duration: 320; easing.type: Easing.OutCubic }
-        NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
+        NumberAnimation { target: content; property: "scale"; from: 0.82; to: 1; duration: Tokens.animDrawer; easing.type: Easing.OutCubic }
+        NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: Tokens.animNormal; easing.type: Easing.OutCubic }
     }
 
     SequentialAnimation {
@@ -265,9 +265,9 @@ Item {
     Row {
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.rightMargin: 12
-        anchors.topMargin: 9
-        spacing: 10
+        anchors.rightMargin: 6
+        anchors.topMargin: 4
+        spacing: 0
         opacity: root.over ? 1 : 0
 
         Behavior on opacity { NumberAnimation { duration: Tokens.animFast } }
@@ -277,26 +277,20 @@ Item {
         Repeater {
             model: root.has ? root.actions : ["paste"]
 
-            Ico {
+            // Shown with the box under the pointer or focused, whose Enter does the first: Tab
+            // stays with the box.
+            CircleButton {
                 id: key
 
                 required property string modelData
 
+                activeFocusOnTab: false
+                size: 28
+                bare: true
+                glyphSize: 15
                 glyph: key.modelData === "paste" ? Icons.paste : root.glyphOf(key.modelData)
-                color: hit.containsMouse ? (key.modelData === "clear" ? Tokens.interrupt : Tokens.ink) : Tokens.dim
-                font.pixelSize: 15
-
-                MouseArea {
-                    id: hit
-                    anchors.fill: parent
-                    anchors.margins: -5
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    Accessible.role: Accessible.Button
-                    Accessible.name: ({ copy: Lang.vectorCopy, save: Lang.vectorSave, open: Lang.vectorOpen, clear: Lang.vectorRemove, paste: Lang.vectorPaste })[key.modelData] ?? ""
-                    Accessible.onPressAction: key.modelData === "paste" ? Vector.send("") : Vector.act(key.modelData)
-                    onClicked: key.modelData === "paste" ? Vector.send("") : Vector.act(key.modelData)
-                }
+                label: ({ copy: Lang.vectorCopy, save: Lang.vectorSave, open: Lang.vectorOpen, clear: Lang.vectorRemove, paste: Lang.vectorPaste })[key.modelData] ?? ""
+                onClicked: key.modelData === "paste" ? Vector.send("") : Vector.act(key.modelData)
             }
         }
     }
@@ -332,7 +326,7 @@ Item {
             anchors.fill: parent
             anchors.margins: 12
             anchors.topMargin: 30
-            radius: 6
+            radius: Tokens.radiusSmall
             color: "transparent"
             visible: view.item.kind === "image"
 
@@ -353,7 +347,7 @@ Item {
             visible: view.item.kind === "text"
             text: view.text
             color: view.lit ? Tokens.ink : Tokens.dim
-            font.pixelSize: 12
+            font.pixelSize: Tokens.textCaption
             verticalAlignment: Text.AlignTop
             wrapMode: Text.Wrap
             maximumLineCount: 3
@@ -386,7 +380,7 @@ Item {
                     width: parent.width
                     text: view.item.name ?? ""
                     color: view.lit ? Tokens.ink : Tokens.dim
-                    font.pixelSize: 13
+                    font.pixelSize: Tokens.textSmall
                 }
 
                 Label {

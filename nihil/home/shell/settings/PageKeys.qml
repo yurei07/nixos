@@ -168,7 +168,7 @@ Flickable {
 
         Flow {
             width: parent.width
-            spacing: 6
+            spacing: Tokens.gridGap
 
             Repeater {
                 model: page.modifiers
@@ -183,7 +183,7 @@ Flickable {
             }
 
             Txt {
-                height: 32
+                height: 36
                 text: "+"
                 color: Tokens.muted
             }
@@ -191,7 +191,6 @@ Flickable {
             // Wide enough for its examples: comma and Space are what's written, not , or a space.
             Field {
                 width: 310
-                height: 32
                 placeholder: Lang.cfgKeyName
                 value: page.key
                 invalid: page.error !== ""
@@ -226,12 +225,12 @@ Flickable {
 
         Surface {
             anchors.fill: parent
-            radius: 10
-            color: row.open || area.containsMouse ? Tokens.surface : "transparent"
+            radius: Tokens.radiusRow
+            color: row.open || area.containsMouse ? Tokens.raised : "transparent"
         }
 
         Txt {
-            x: 14
+            x: Tokens.rowPadding
             y: 12
             text: row.title
             color: row.open ? Tokens.ink : Tokens.dim
@@ -239,12 +238,12 @@ Flickable {
 
         Txt {
             anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.rightMargin: Tokens.rowPadding
             y: 12
             text: row.combo ? Case.keys(row.combo) : Lang.cfgKeyNone
             color: row.combo ? Tokens.ink : Tokens.muted
             font.family: Tokens.fontMono
-            font.pixelSize: 13
+            font.pixelSize: Tokens.textSmall
         }
 
         MouseArea {
@@ -260,9 +259,9 @@ Flickable {
         Item {
             id: holder
             visible: row.open
-            x: 14
+            x: Tokens.rowPadding
             y: 44
-            width: parent.width - 28
+            width: parent.width - 2 * Tokens.rowPadding
             height: childrenRect.height
 
             Loader {
@@ -310,7 +309,7 @@ Flickable {
 
                         Flow {
                             width: parent.width
-                            spacing: 6
+                            spacing: Tokens.gridGap
 
                             KeyButton {
                                 text: Lang.cfgKeySave
@@ -357,7 +356,6 @@ Flickable {
 
                             Field {
                                 width: 180
-                                height: 32
                                 placeholder: Lang.cfgProgramName
                                 value: page.name
                                 onEdited: text => page.name = text
@@ -365,7 +363,6 @@ Flickable {
 
                             Field {
                                 width: 280
-                                height: 32
                                 placeholder: Lang.cfgProgramExec
                                 value: page.command
                                 onEdited: text => page.command = text
@@ -378,7 +375,7 @@ Flickable {
 
                         Flow {
                             width: parent.width
-                            spacing: 6
+                            spacing: Tokens.gridGap
 
                             KeyButton {
                                 text: Lang.cfgKeySave

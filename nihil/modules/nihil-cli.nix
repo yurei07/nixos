@@ -54,7 +54,7 @@ let
     nihil = pkgs.writeShellApplication
     {
         name = "nihil";
-        runtimeInputs = [ pkgs.jq pkgs.coreutils pkgs.diffutils pkgs.gawk pkgs.gnused pkgs.gnutar pkgs.curl pkgs.shadow
+        runtimeInputs = [ pkgs.jq pkgs.coreutils pkgs.diffutils pkgs.gawk pkgs.gnused pkgs.gnutar pkgs.curl pkgs.git pkgs.shadow
             pkgs.util-linux pkgs.openssh pkgs.xkbvalidate config.systemd.package config.nix.package pkgs.nh ];
         text = ''
             flake=''${NIHIL_FLAKE:-${flake}}
@@ -358,8 +358,25 @@ let
                 rm -rf "$tree" "$tree.new"
             }
 
+            remote() {
+                GIT_TERMINAL_PROMPT=0 timeout 20 git ls-remote "$@" 2> /dev/null
+            }
+
+            # GitHub's API, with GH_TOKEN or GITHUB_TOKEN if there's one: its body, then its status.
+            github() {
+                local token=''${GH_TOKEN:-''${GITHUB_TOKEN:-}}
+                {
+                    echo "Accept: application/vnd.github+json"
+                    if [ -n "$token" ]; then
+                        echo "Authorization: Bearer $token"
+                    fi
+                } | curl -sL --max-time 15 -H @- -w '\n%{http_code}' "$1" 2> /dev/null || true
+            }
+
+            # The branch's head from git, which the API's 60 requests an hour for each address don't
+            # count; the API only once it has moved, to say what's new.
             check() {
-                local node rev owner repo ref api compare from
+                local node rev owner repo ref url reached refs head response code body found from
                 node=$(jq -c '.nodes.nihil // {}' "$flake/flake.lock" 2> /dev/null || echo '{}')
                 rev=$(jq -r 'if .locked.type == "github" then .locked.rev // "" else "" end' <<< "$node")
                 owner=$(jq -r '.locked.owner // ""' <<< "$node")
@@ -370,22 +387,48 @@ let
                     jq -n --arg dev "$from" '{ state: "unknown", dev: $dev }'
                     return
                 fi
-                api="https://api.github.com/repos/$owner/$repo"
+                url="https://github.com/$owner/$repo.git"
+                reached=1
                 if [ -z "$ref" ]; then
-                    ref=$(curl -fsSL --max-time 10 "$api" | jq -r '.default_branch // ""') || ref=""
-                fi
-                if [ -n "$ref" ] && compare=$(curl -fsSL --max-time 15 "$api/compare/$rev...$ref"); then
-                    jq --arg dev "$from" --arg rev "$rev" --arg ref "$ref" '{
-                        state: (if .ahead_by > 0 then "behind" else "current" end),
-                        behind: .ahead_by,
-                        pinned: $rev[0:7],
-                        branch: $ref,
-                        commits: [.commits | reverse | .[:20][] | { sha: .sha[0:7], subject: (.commit.message | split("\n")[0]) }],
-                        dev: $dev
-                    }' <<< "$compare"
+                    refs=$(remote --symref "$url" HEAD) || reached=""
+                    ref=$(awk '$1 == "ref:" && $3 == "HEAD" { sub("^refs/heads/", "", $2); print $2 }' <<< "$refs")
+                    head=$(awk '$1 != "ref:" && $2 == "HEAD" { print $1 }' <<< "$refs")
                 else
-                    jq -n --arg dev "$from" --arg rev "$rev" '{ state: "offline", pinned: $rev[0:7], dev: $dev }'
+                    refs=$(remote "$url" "refs/heads/$ref" "refs/tags/$ref") || reached=""
+                    head=$(awk -v ref="$ref" '$2 == "refs/heads/" ref { b = $1 } $2 == "refs/tags/" ref { t = $1 }
+                        END { print (b != "" ? b : t) }' <<< "$refs")
                 fi
+                if [ -z "$reached" ] || [ -z "$ref" ]; then
+                    jq -n --arg dev "$from" --arg rev "$rev" '{ state: "offline", pinned: $rev[0:7], dev: $dev }'
+                    return
+                fi
+                if [ "$head" = "$rev" ]; then
+                    jq -n --arg dev "$from" --arg rev "$rev" --arg ref "$ref" \
+                        '{ state: "current", behind: 0, pinned: $rev[0:7], branch: $ref, commits: [], dev: $dev }'
+                    return
+                fi
+                response=$(github "https://api.github.com/repos/$owner/$repo/compare/$rev...$ref")
+                code=''${response##*$'\n'}
+                body=''${response%$'\n'*}
+                if [ "$code" = 200 ] && found=$(jq --arg dev "$from" --arg rev "$rev" --arg ref "$ref" '{
+                    state: (if .status == "diverged" then "diverged" elif .ahead_by > 0 then "behind" else "current" end),
+                    behind: .ahead_by,
+                    pinned: $rev[0:7],
+                    branch: $ref,
+                    commits: [.commits | reverse | .[:20][] | { sha: .sha[0:7], subject: (.commit.message | split("\n")[0]) }],
+                    dev: $dev
+                }' <<< "$body" 2> /dev/null); then
+                    echo "$found"
+                    return
+                fi
+                # No common ancestor: the branch was rewritten. Past the API's limit, or any other answer,
+                # GitHub is there and has something new, how much unknown.
+                found=behind
+                if [ "$code" = 404 ] && jq -e '.message | test("no common ancestor"; "i")' <<< "$body" > /dev/null 2>&1; then
+                    found=diverged
+                fi
+                jq -n --arg state "$found" --arg dev "$from" --arg rev "$rev" --arg ref "$ref" \
+                    '{ state: $state, behind: null, pinned: $rev[0:7], branch: $ref, commits: [], dev: $dev }'
             }
 
             numbers() {
@@ -525,9 +568,15 @@ let
                     fi
                     case $(jq -r .state <<< "$result") in
                         behind)
-                            jq -r '"GitHub has \(.behind) commit\(if .behind == 1 then "" else "s" end) past the NIHIL pinned (\(.pinned)):",
+                            jq -r 'if .behind == null then "GitHub has something past the NIHIL pinned (\(.pinned)): nihil update brings it."
+                                else "GitHub has \(.behind) commit\(if .behind == 1 then "" else "s" end) past the NIHIL pinned (\(.pinned)):",
+                                    (.commits[] | "  \(.sha)  \(.subject)"),
+                                    "nihil update brings \(if .behind == 1 then "it" else "them" end)." end' <<< "$result"
+                            ;;
+                        diverged)
+                            jq -r '"\(.branch) on GitHub was rewritten and no longer has the NIHIL pinned (\(.pinned))\(if (.commits | length) > 0 then ":" else "." end)",
                                 (.commits[] | "  \(.sha)  \(.subject)"),
-                                "nihil update brings \(if .behind == 1 then "it" else "them" end)."' <<< "$result"
+                                "nihil update moves to it."' <<< "$result"
                             ;;
                         current) echo "NIHIL is up to date ($(jq -r .pinned <<< "$result"))." ;;
                         offline) echo "GitHub can't be reached: no way to know." ;;

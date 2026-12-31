@@ -45,19 +45,21 @@ Row {
         }
     }
 
-    Ico {
-        id: icon
+    // As tall as the words beside it: the button reaches past it.
+    Item {
         anchors.verticalCenter: parent.verticalCenter
-        glyph: root.copied ? Icons.check : Icons.copy
-        font.pixelSize: 15
-        color: root.copied || area.containsMouse ? Tokens.ink : Tokens.muted
+        width: 16
+        height: 16
 
-        MouseArea {
-            id: area
-            anchors.fill: parent
-            anchors.margins: -8
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+        CircleButton {
+            id: icon
+            anchors.centerIn: parent
+            size: 28
+            bare: true
+            glyphSize: 15
+            glyph: root.copied ? Icons.check : Icons.copy
+            label: Lang.textCopy
+            lit: root.copied
             onClicked: root.copy()
         }
     }

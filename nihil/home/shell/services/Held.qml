@@ -67,10 +67,12 @@ Scope {
             root.enter();
             return;
         }
-        if (root.modifierDown) {
-            root.held = true;
-            root.enter();
+        // Open and let go of, its key closes it, as it closes the drawers that toggle.
+        if (!root.held) {
+            Drawers.close();
+            return;
         }
+        root.enter();
         root.moved = true;
         root.stepped(delta);
     }

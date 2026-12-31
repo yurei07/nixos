@@ -36,7 +36,7 @@ Row {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(20, name.implicitWidth + 12)
                         height: 20
-                        radius: 5
+                        radius: Tokens.radiusSmall
                         color: Tokens.surface
                         border.width: 1
                         border.color: Tokens.line
@@ -46,7 +46,7 @@ Row {
                             anchors.centerIn: parent
                             text: part.isKey ? part.modelData.slice(1, -1) : ""
                             color: Tokens.dim
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.textLabel
                         }
                     }
 
@@ -56,7 +56,7 @@ Row {
                         anchors.verticalCenter: parent.verticalCenter
                         text: part.isKey ? "" : part.modelData
                         color: Tokens.muted
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.textCaption
                     }
                 }
             }

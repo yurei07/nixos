@@ -50,6 +50,8 @@ API = 1
 PORT = 64445                    # NIHIL on a phone's keypad
 BLE_PSM = 0x81                  # the LE channel, from the range left to programs (0x80 to 0xFF)
 BLE_RETRY = 30                  # seconds between tries to announce, while Bluetooth is off or gone
+BLE_EPOCH = 900                 # seconds a UUID is announced: as long as BlueZ keeps a private address
+BLE_CHECK = 2                   # seconds between looks at what to announce
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
 CODE_LIFETIME = 300             # seconds a code pairs
@@ -67,6 +69,7 @@ NAME_BYTES = 240                # a file's name: Linux takes 255, and « (2)» n
 SNIFF = 4096                    # the bytes a file is told by
 CHUNK = 64 * 1024
 COVER_MAX = 4 * 1024 * 1024
+PROBE_MAX = 1024 * 1024        # the bytes a throughput test sends or asks for
 CARDS_MAX = 1000
 AHEAD = 86_400_000          # how far ahead of this clock a stamp may be, in ms: a day
 FAIL_WINDOW = 60
@@ -94,6 +97,7 @@ ACTIONS = {
     "volume": ("up", "down", "mute"),
     "caffeine": ("on", "off", "toggle"),
     "night": ("on", "off", "toggle"),
+    "dnd": ("on", "off", "toggle"),
 }
 
 
@@ -222,6 +226,7 @@ class Devices:
         self.items = []
         self.saved = 0
         self.bluetooth = set()      # the devices whose last request came over Bluetooth, while the deck runs
+        self.forgotten = None       # called once a device goes, forgotten or run out
         try:
             with open(path) as file:
                 found = json.load(file)
@@ -244,8 +249,14 @@ class Devices:
         if len(kept) != len(self.items):
             self.items = kept
             self._save()
+            self._gone()
 
-    def add(self, name):
+    def _gone(self):
+        if self.forgotten is not None:
+            self.forgotten()
+
+    # ble 2: the device looks for the rotating UUID, and has the key it comes from.
+    def add(self, name, ble=False):
         token = secrets.token_urlsafe(32)
         with self.lock:
             ids = {item["id"] for item in self.items}
@@ -253,9 +264,37 @@ class Devices:
             while device in ids:
                 device = secrets.token_hex(4)
             moment = int(now())
-            self.items.append({"id": device, "name": name, "token": digest(token), "paired": moment, "seen": moment})
+            item = {"id": device, "name": name, "token": digest(token), "paired": moment, "seen": moment}
+            if ble:
+                item["ble"] = 2
+            self.items.append(item)
             self._save()
         return device, token
+
+    def rotating(self, device):
+        with self.lock:
+            if device.get("ble") != 2:
+                device["ble"] = 2
+                self._save()
+
+    def legacy(self):
+        """Whether a device paired here still looks for the pin's UUID alone."""
+        with self.lock:
+            self._sweep()
+            return any(item.get("ble") != 2 for item in self.items)
+
+    def keyed(self, device, key):
+        """The device has been told the key of generation key."""
+        with self.lock:
+            if device.get("key") != key:
+                device["key"] = key
+                self._save()
+
+    def held(self):
+        """The generations of the key the devices that look for the rotating UUID have."""
+        with self.lock:
+            self._sweep()
+            return {item.get("key") for item in self.items if item.get("ble") == 2}
 
     def find(self, token):
         if not token:
@@ -289,13 +328,16 @@ class Devices:
             self._sweep()
             return any(item["id"] == device for item in self.items)
 
-    def forget(self, device):
+    # A device that unpairs itself keeps no secret from its owner: the key stays.
+    def forget(self, device, rekey=True):
         with self.lock:
             kept = [item for item in self.items if device != "all" and item["id"] != device]
             if len(kept) == len(self.items):
                 return False
             self.items = kept
             self._save()
+            if rekey:
+                self._gone()
         return True
 
     def listing(self):
@@ -589,7 +631,7 @@ class Session:
             return {}
         if not isinstance(found, dict):
             return {}
-        return {key: found[key] for key in ("caffeine", "night") if isinstance(found.get(key), bool)}
+        return {key: found[key] for key in ("caffeine", "night", "dnd") if isinstance(found.get(key), bool)}
 
     def switch(self, kind, action):
         if self.ipc(kind, action) is None:
@@ -1250,15 +1292,31 @@ def pair_uri(name, port, hosts, code, pin, ble=None):
     return "nihil-deck://pair?" + urllib.parse.urlencode(fields, safe=",")
 
 
-def ble_uuid(pin):
-    """The UUID this computer announces itself by over Bluetooth: from its pin, so a phone paired
-    before Bluetooth came knows it without pairing again, and anyone else learns only that some
-    computer is near. A version 8 UUID (RFC 9562): the first 16 bytes of SHA-256 over
-    "nihil-deck ble", a zero byte and the pin, with the version and variant bits set."""
-    raw = bytearray(hashlib.sha256(b"nihil-deck ble\0" + pin.encode()).digest()[:16])
+def uuid_v8(digest):
+    """A version 8 UUID (RFC 9562): a digest's first 16 bytes, with the version and variant bits set."""
+    raw = bytearray(digest[:16])
     raw[6] = (raw[6] & 0x0F) | 0x80
     raw[8] = (raw[8] & 0x3F) | 0x80
     return str(uuid.UUID(bytes=bytes(raw)))
+
+
+def ble_uuid(pin):
+    """The pin's UUID: SHA-256 over "nihil-deck ble", a zero byte and the pin. The pin is no
+    secret (the certificate goes to whoever connects), so this one is announced only while a
+    code is open, the QR saying it, or while a device paired before the rotating UUID hasn't
+    taken the key."""
+    return uuid_v8(hashlib.sha256(b"nihil-deck ble\0" + pin.encode()).digest())
+
+
+def ble_epoch(moment):
+    return int(moment) // BLE_EPOCH
+
+
+def ble_uuid_at(key, epoch):
+    """The UUID announced in an epoch: HMAC-SHA256 with the computer's Bluetooth key over
+    "nihil-deck ble v2", a zero byte and the epoch as 8 bytes, big-endian. Only paired devices
+    have the key, so whoever sees one UUID can't tell the next."""
+    return uuid_v8(hmac.new(key, b"nihil-deck ble v2\0" + epoch.to_bytes(8, "big"), hashlib.sha256).digest())
 
 
 def vector_dir():
@@ -1476,7 +1534,11 @@ class Deck:
         self.streams = {}
         self.streams_lock = threading.Lock()
         self.uploading = set()      # devices sending to Vector: one thing at a time each
-        self.ble = None             # {"uuid", "psm"} once listening over Bluetooth
+        self.ble = None             # {"uuid", "psm"} once listening over Bluetooth: the pin's UUID, as the QR has it
+        self.ble_path = os.path.join(folder, "ble-key")
+        self.ble_lock = threading.Lock()
+        self.ble_keys = None        # (the generation announced now, {generation: key})
+        self.devices.forgotten = self.forget_ble_key
 
     def control(self, request):
         op = request.get("op") if isinstance(request, dict) else None
@@ -1536,6 +1598,72 @@ class Deck:
     def paired(self, name):
         title = self.strings.get("deckPaired", "%1 can now use this computer as a deck").replace("%1", name)
         self.session.notify(title, self.strings.get("deckPairedBody", ""))
+
+    def _ble_keys(self):
+        """Under ble_lock: the generation announced now, and each key a device may still have."""
+        if self.ble_keys is None:
+            try:
+                with open(self.ble_path) as file:
+                    found = json.load(file)
+                keys = {int(gen): base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)) for gen, text in found["keys"].items()}
+                if int(found["now"]) in keys and all(len(key) == 32 for key in keys.values()):
+                    self.ble_keys = (int(found["now"]), keys)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
+        if self.ble_keys is None:
+            self._ble_save(0, {0: secrets.token_bytes(32)})
+        return self.ble_keys
+
+    def _ble_save(self, gen, keys):
+        write_private(self.ble_path, json.dumps({"now": gen, "keys": {str(g): b64url(key) for g, key in sorted(keys.items())}}) + "\n")
+        self.ble_keys = (gen, keys)
+
+    def ble_now(self):
+        """The key the announced UUID comes from, and its generation: 32 random bytes, kept in the
+        deck's folder, and given only inside TLS to a device with a token."""
+        with self.ble_lock:
+            gen, keys = self._ble_keys()
+            return gen, keys[gen]
+
+    def ble_key(self):
+        return self.ble_now()[1]
+
+    # A device forgotten keeps the key it had: a new one, so it can't tell the UUIDs to come. The
+    # others take it with their next state, and until each has, the one before is announced too.
+    def forget_ble_key(self):
+        with self.ble_lock:
+            if self.ble_keys is None and not os.path.exists(self.ble_path):
+                return
+            gen, keys = self._ble_keys()
+            self._ble_save(gen + 1, {**keys, gen + 1: secrets.token_bytes(32)})
+
+    def ble_before(self, epoch):
+        """The epoch's UUIDs from the keys before this one that a device still has; a key no
+        device has any more is dropped."""
+        held = self.devices.held()
+        with self.ble_lock:
+            gen, keys = self._ble_keys()
+            kept = {g: key for g, key in keys.items() if g == gen or g in held}
+            if len(kept) != len(keys):
+                self._ble_save(gen, kept)
+            return [ble_uuid_at(kept[g], epoch) for g in sorted(kept, reverse=True) if g != gen]
+
+    def legacy(self):
+        """Whether the pin's UUID is announced too: while a code is open, as the QR has it, or a
+        device paired before the rotating UUID hasn't taken the key."""
+        return self.ble is not None and (self.pairing.open_now or self.devices.legacy())
+
+    def ble_said(self, device):
+        """What a paired device is told of Bluetooth: the channel, the key and the epoch, and the
+        pin's UUID while it's announced, which a device not updated looks for."""
+        legacy = self.legacy()
+        gen, key = self.ble_now()
+        if device is not None:
+            self.devices.keyed(device, gen)
+        said = {"psm": self.ble["psm"], "key": b64url(key), "epoch": BLE_EPOCH}
+        if legacy:
+            said["uuid"] = self.ble["uuid"]
+        return said
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -1692,6 +1820,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
         deck.session.ipc("vector", "received")
         self.reply(200, vector_item(item))
 
+    def probe_out(self):
+        try:
+            size = int(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("bytes", ["0"])[0])
+        except ValueError:
+            size = -1
+        if size < 0:
+            self.reply(400, {"error": "invalid"})
+            return
+        size = min(size, PROBE_MAX)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        zeros = memoryview(bytes(min(CHUNK, size)))
+        while size:
+            self.wfile.write(zeros[:min(CHUNK, size)])
+            size -= min(CHUNK, size)
+
+    def probe_in(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > PROBE_MAX:
+            self.close_connection = True
+            self.reply(413 if length > PROBE_MAX else 400, {"error": "big" if length > PROBE_MAX else "body"})
+            return
+        left = length
+        while left:
+            chunk = self.rfile.read(min(CHUNK, left))
+            if not chunk:
+                self.close_connection = True
+                return
+            left -= len(chunk)
+        self.reply(200, {"bytes": length})
+
     def route(self, method):
         deck = self.server.deck
         address = origin(self.client_address[0])
@@ -1723,7 +1888,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = {}
         if method == "POST" and path == "/v1/vector":
             self.close_connection = True
-        elif method == "POST":
+        elif method == "POST" and path != "/v1/probe":
             body = self.body(path)
             if body is None:
                 return
@@ -1748,9 +1913,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not allowed:
             self.reply(403, {"error": "declined"})
             return
-        device, token = deck.devices.add(name)
+        device, token = deck.devices.add(name, body.get("ble") == 2)
         deck.paired(name)
-        self.reply(200, {"token": token, "device": device, "name": deck.name, **({"ble": deck.ble} if deck.ble else {})})
+        self.reply(200, {"token": token, "device": device, "name": deck.name,
+                         **({"ble": deck.ble_said(deck.devices.find(token))} if deck.ble else {})})
 
     def trackpad(self, deck, device):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -1839,8 +2005,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 self.reply(200, merged)
         elif method == "GET" and path == "/v1/state":
+            if urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("ble") == ["2"]:
+                deck.devices.rotating(device)
             self.reply(200, {"media": session.playing(), "volume": session.volume(), **session.toggles(),
-                             **({"ble": deck.ble} if deck.ble else {})})
+                             **({"ble": deck.ble_said(device)} if deck.ble else {})})
         elif method == "POST" and path == "/v1/open":
             if "app" in body:
                 result = session.launch(body.get("app"))
@@ -1850,12 +2018,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result = "invalid"
             status = {"ok": 200, "unknown": 404, "invalid": 400, "shell": 503}[result]
             self.reply(status, {"ok": True} if result == "ok" else {"error": result})
-        elif method == "POST" and path in ("/v1/media", "/v1/volume", "/v1/caffeine", "/v1/night"):
+        elif method == "POST" and path in ("/v1/media", "/v1/volume", "/v1/caffeine", "/v1/night", "/v1/dnd"):
             kind = path[len("/v1/"):]
             action = body.get("action")
             if action not in ACTIONS[kind]:
                 self.reply(400, {"error": "action"})
-            elif kind in ("caffeine", "night"):
+            elif kind in ("caffeine", "night", "dnd"):
                 on = session.switch(kind, action)
                 if on is None:
                     self.reply(503, {"error": "shell"})
@@ -1902,8 +2070,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.reply(503, {"error": "lock"})
         elif method == "GET" and path == "/v1/trackpad":
             self.trackpad(deck, device)
+        elif method == "GET" and path == "/v1/probe":
+            self.probe_out()
+        elif method == "POST" and path == "/v1/probe":
+            self.probe_in()
         elif method == "POST" and path == "/v1/unpair":
-            deck.devices.forget(device["id"])
+            deck.devices.forget(device["id"], rekey=False)
             self.reply(200, {"ok": True})
         else:
             self.reply(404, {"error": "path"})
@@ -2047,49 +2219,64 @@ def ble_serve(server, listener):
 
 
 class Advert:
-    """The computer's Bluetooth LE advertisement, through BlueZ's D-Bus API: connectable, and with
-    nothing in it but the UUID, no name. BlueZ asks this object for what it says (GetAll) and tells
-    it when it's dropped (Release); it's offered again when Bluetooth comes back, as BlueZ restarts
-    or the adapter is powered on."""
+    """The computer's Bluetooth LE advertisements, through BlueZ's D-Bus API: connectable, and with
+    nothing in them but a UUID, no name. One says the epoch's UUID (rotating, from the key), and
+    at each epoch it's withdrawn and registered again, not changed: a new instance, so the kernel
+    gives it a new private address with the new UUID. Another says the pin's (legacy), only
+    while it's wanted, and others the epoch's UUIDs from keys before this one (before), while a
+    device still has one of them. BlueZ asks each object for what it says (GetAll) and tells it
+    when it's dropped (Release); each is offered again when Bluetooth comes back."""
 
-    PATH = "/org/nihil/deck/advert"
+    ROTATING = "/org/nihil/deck/advert/r"
+    LEGACY = "/org/nihil/deck/advert/l"
+    BEFORE = "/org/nihil/deck/advert/b"
     IFACE = "org.bluez.LEAdvertisement1"
     MANAGER = "org.bluez.LEAdvertisingManager1"
 
-    def __init__(self, ble_id, bus="SYSTEM"):
-        self.uuid = ble_id
+    def __init__(self, rotating, legacy, before=lambda epoch: [], bus="SYSTEM", clock=now):
+        self.rotating = rotating     # an epoch's UUID
+        self.legacy = legacy         # the pin's UUID while it's wanted, or None
+        self.before = before         # an epoch's UUIDs from the keys a device may still have
         self.bus = bus
+        self.clock = clock
         self.adapter = None
-        self.registered = False
-        self.said = None             # the last thing logged, so it isn't said again every retry
+        self.said = {}               # what BlueZ has from each object: its path and its UUID
+        self.failed = {}             # when each object's offer last failed, so it waits BLE_RETRY
+        self.logged = None           # the last thing logged, so it isn't said again every retry
+
+    @property
+    def registered(self):
+        return self.ROTATING in self.said
 
     def log(self, text):
-        if text != self.said:
-            self.said = text
+        if text != self.logged:
+            self.logged = text
             print(f"nihil-deck: {text}", file=sys.stderr)
 
-    def properties(self):
-        return {"Type": ("s", "peripheral"), "ServiceUUIDs": ("as", [self.uuid]), "Discoverable": ("b", True)}
+    @staticmethod
+    def properties(ble_id):
+        return {"Type": ("s", "peripheral"), "ServiceUUIDs": ("as", [ble_id]), "Discoverable": ("b", True)}
 
-    # What BlueZ sends this object; any other call is answered as unknown, a signal only listened to.
+    # What BlueZ sends these objects; any other call is answered as unknown, a signal only listened to.
     def handle(self, connection, message):
         fields = message.header.fields
         kind = message.header.message_type
         if kind == jeepney.MessageType.signal:
             member = fields.get(jeepney.HeaderFields.member)
             if member == "NameOwnerChanged" and message.body[:1] == ("org.bluez",):
-                self.registered = False
+                self.said.clear()
             return
         if kind != jeepney.MessageType.method_call:
             return
         path = fields.get(jeepney.HeaderFields.path)
         member = fields.get(jeepney.HeaderFields.member)
-        if path == self.PATH and member == "GetAll" and message.body[:1] == (self.IFACE,):
-            connection.send(jeepney.new_method_return(message, "a{sv}", (self.properties(),)))
-        elif path == self.PATH and member == "Get" and message.body[:1] == (self.IFACE,) and message.body[1] in self.properties():
-            connection.send(jeepney.new_method_return(message, "v", (self.properties()[message.body[1]],)))
-        elif path == self.PATH and member == "Release":
-            self.registered = False
+        said = self.properties(self.said[path]) if path in self.said else None
+        if said and member == "GetAll" and message.body[:1] == (self.IFACE,):
+            connection.send(jeepney.new_method_return(message, "a{sv}", (said,)))
+        elif said and member == "Get" and message.body[:1] == (self.IFACE,) and message.body[1] in said:
+            connection.send(jeepney.new_method_return(message, "v", (said[message.body[1]],)))
+        elif said and member == "Release":
+            del self.said[path]
             connection.send(jeepney.new_method_return(message))
         else:
             connection.send(jeepney.new_error(message, "org.freedesktop.DBus.Error.UnknownMethod"))
@@ -2118,16 +2305,53 @@ class Advert:
                 return path
         return None
 
-    def offer(self, connection):
-        self.adapter = self.find_adapter(connection)
+    def manager(self, method, path):
+        return jeepney.new_method_call(jeepney.DBusAddress(self.adapter, bus_name="org.bluez", interface=self.MANAGER),
+                                       method, *(("oa{sv}", (path, {})) if method == "RegisterAdvertisement" else ("o", (path,))))
+
+    def offer(self, connection, path, ble_id):
+        if not self.said:
+            self.adapter = self.find_adapter(connection)
         if self.adapter is None:
             self.log("no Bluetooth adapter on: the deck is on the network alone until there is")
-            return
-        self.call(connection, jeepney.new_method_call(
-            jeepney.DBusAddress(self.adapter, bus_name="org.bluez", interface=self.MANAGER),
-            "RegisterAdvertisement", "oa{sv}", (self.PATH, {})))
-        self.registered = True
-        self.log(f"announced over Bluetooth as {self.uuid}")
+            return False
+        self.said[path] = ble_id
+        try:
+            self.call(connection, self.manager("RegisterAdvertisement", path))
+        except BaseException:
+            self.said.pop(path, None)
+            raise
+        self.log("announced over Bluetooth")
+        return True
+
+    def withdraw(self, connection, path):
+        self.said.pop(path, None)
+        try:
+            self.call(connection, self.manager("UnregisterAdvertisement", path))
+        except jeepney.DBusErrorResponse:
+            pass
+
+    def step(self, connection):
+        """What's announced made what's wanted now: a UUID that changed is withdrawn first."""
+        epoch = ble_epoch(self.clock())
+        wanted = {self.ROTATING: self.rotating(epoch), self.LEGACY: self.legacy()}
+        wanted.update({f"{self.BEFORE}{n}": ble_id for n, ble_id in enumerate(self.before(epoch))})
+        for path in [path for path in self.said if path not in wanted]:
+            self.withdraw(connection, path)
+        for path, ble_id in wanted.items():
+            if self.said.get(path) == ble_id:
+                continue
+            if path in self.said:
+                self.withdraw(connection, path)
+            failed = self.failed.get(path)
+            if ble_id is None or (failed is not None and time.monotonic() - failed < BLE_RETRY):
+                continue
+            try:
+                if not self.offer(connection, path, ble_id):
+                    self.failed[path] = time.monotonic()
+            except jeepney.DBusErrorResponse as error:
+                self.failed[path] = time.monotonic()
+                self.log(f"Bluetooth won't announce it: {error.name}")
 
     def run(self):
         while True:
@@ -2137,20 +2361,15 @@ class Advert:
                                              member="NameOwnerChanged", path="/org/freedesktop/DBus")
                     rule.add_arg_condition(0, "org.bluez")
                     self.call(connection, jeepney.message_bus.AddMatch(rule))
-                    tried = 0.0
+                    self.failed = {}
                     while True:
-                        if not self.registered and time.monotonic() - tried >= BLE_RETRY:
-                            tried = time.monotonic()
-                            try:
-                                self.offer(connection)
-                            except jeepney.DBusErrorResponse as error:
-                                self.log(f"Bluetooth won't announce it: {error.name}")
+                        self.step(connection)
                         try:
-                            self.handle(connection, connection.receive(timeout=BLE_RETRY))
+                            self.handle(connection, connection.receive(timeout=BLE_CHECK))
                         except TimeoutError:
                             pass
             except (OSError, ValueError, EOFError) as error:
-                self.registered = False
+                self.said.clear()
                 self.log(f"no D-Bus for Bluetooth ({error.__class__.__name__}): trying again")
             time.sleep(BLE_RETRY)
 
@@ -2169,7 +2388,9 @@ def start_bluetooth(server, psm):
     if jeepney is None:
         print("nihil-deck: listening over Bluetooth but not announced: jeepney is missing", file=sys.stderr)
     else:
-        threading.Thread(target=Advert(deck.ble["uuid"]).run, daemon=True).start()
+        advert = Advert(lambda epoch: ble_uuid_at(deck.ble_key(), epoch), lambda: deck.ble["uuid"] if deck.legacy() else None,
+                        deck.ble_before)
+        threading.Thread(target=advert.run, daemon=True).start()
     return listener
 
 
@@ -2220,6 +2441,8 @@ def make_server(config, folder, host="::"):
 
 
 def serve(config):
+    # The deck's folder is inside NIHIL's, which is the user's alone: the deck may be first to make it.
+    os.makedirs(os.path.dirname(state_dir()), mode=0o700, exist_ok=True)
     server = make_server(config, state_dir())
     deck = server.deck
     listener = start_bluetooth(server, int(config.get("blePsm", BLE_PSM))) if config.get("bluetooth", True) else None

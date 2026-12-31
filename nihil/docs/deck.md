@@ -35,7 +35,7 @@ nihil-deck://pair?v=1&name=nihil&hosts=192.168.1.20,100.64.0.7&port=64445&code=7
 | `port`    | Its port, `64445` unless the machine sets `nihil.deck.port` |
 | `code`    | The one-time code: 8 characters of `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` |
 | `pin`     | SHA-256 of the certificate's public key (SubjectPublicKeyInfo, DER), base64url without padding |
-| `ble`     | The UUID the computer announces itself by over Bluetooth LE, when it does (below) |
+| `ble`     | The pin's UUID, which the computer announces over Bluetooth LE while a code is open, when it's on Bluetooth (below) |
 | `psm`     | The LE channel it takes connections on over Bluetooth: `129` |
 
 The code pairs **one** device, for **five minutes**, and a watch being installed gets its
@@ -112,14 +112,30 @@ Preferences, Devices turns that off (`"deck": { "bluetooth": false }`,
 `nihil.deck.bluetooth`). On a channel go the same TLS, checked by the same pin, and the same
 HTTP as over the network: every request here, the trackpad's stream too.
 
-`ble` and `psm` come in the QR, in the answer to `POST /v1/pair` and in `GET /v1/state`, when
-the computer is on Bluetooth. The UUID is made from the pin, so a phone paired before knows it
-without pairing again: the first 16 bytes of SHA-256 over `nihil-deck ble`, a zero byte and
-the pin as the QR has it, with the version (8) and the variant set as RFC 9562 has them.
+The advertisement says a UUID and nothing else, no name, from a private address (BlueZ's
+`Privacy`, in `modules/network.nix`). The UUID changes every 15 minutes, and the address with
+it: at the turn of each epoch the computer withdraws the advertisement and registers another,
+which the kernel gives a new address, so neither gives the other away. The UUID comes from a
+key of the computer's own, 32 random bytes in `~/.local/state/nihil/deck/ble-key` that only
+paired devices get, inside TLS: whoever sees one can't tell the next. Forgetting a device in
+Devices, or one running out, makes another key, so the forgotten one can't follow the computer
+for long; the others get it with their next `GET /v1/state`, over the network or the channel.
+Until each has, the UUID of the key it has is announced too, from an advertisement of its own,
+so one on Bluetooth alone still finds the computer; the forgotten one can follow it as long.
+The keys before are kept in the same file, and each goes once no device has it. A device that
+unpairs itself (`POST /v1/unpair`) leaves the key as it is.
+
+```
+epoch = floor(unix seconds / 900)
+uuid  = HMAC-SHA256(key, "nihil-deck ble v2" 0x00 epoch), the epoch as 8 bytes big-endian:
+        its first 16 bytes, with the version (8) and the variant set as RFC 9562 has them
+```
 
 ```kotlin
-fun bleUuid(pin: String): UUID {
-    val hash = MessageDigest.getInstance("SHA-256").digest("nihil-deck ble\u0000$pin".toByteArray())
+fun bleUuid(key: ByteArray, epoch: Long): UUID {
+    val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
+    mac.update("nihil-deck ble v2\u0000".toByteArray())
+    val hash = mac.doFinal(ByteBuffer.allocate(8).putLong(epoch).array())
     hash[6] = ((hash[6].toInt() and 0x0F) or 0x80).toByte()
     hash[8] = ((hash[8].toInt() and 0x3F) or 0x80).toByte()
     val bytes = ByteBuffer.wrap(hash, 0, 16)
@@ -127,17 +143,45 @@ fun bleUuid(pin: String): UUID {
 }
 ```
 
-The advertisement says that UUID and nothing else, no name: a stranger learns only that some
-computer is near. Android 12 and later ask for `BLUETOOTH_SCAN` (with `neverForLocation`) and
+`ble` comes in the answer to `POST /v1/pair` and in `GET /v1/state`, when the computer is on
+Bluetooth: `psm`, the `key` (base64url, 43 characters) and the `epoch` in seconds, `900`. A
+device keeps the `key` of every answer, whatever asked for the state. A device looks for the UUIDs of the epoch before, this one and the next, on the computer's
+clock: the `Date` of its last answer less the device's own time then, added to the device's
+time. Clocks a quarter of an hour apart still meet, and a computer without NTP still works.
+Each look makes its filters again, so a look after the turn of an epoch has the new ones. A
+device found is kept until the epoch turns; one that takes the channel and then fails the pin
+isn't the computer, and is passed over for a while.
+
+The pin's UUID is the first 16 bytes of SHA-256 over `nihil-deck ble`, a zero byte and the pin
+as the QR has it, version and variant set the same way. The pin is no secret, the certificate
+going to whoever connects, so that UUID would tell the computer to whoever has seen it once.
+It's announced too, from an advertisement of its own, only while:
+
+- a code is open: the QR says it, as `ble`, and a phone that pairs over Bluetooth alone has
+  nothing else to look for;
+- a device paired before the rotating UUID hasn't taken the key. One that sends `"ble": 2`
+  in `POST /v1/pair`, or asks `GET /v1/state?ble=2`, has; once every device has, it goes by
+  itself. While it's announced, `ble` says it as `uuid`: a device not updated takes the
+  computer as on Bluetooth only when that is its pin's.
+
+Android 12 and later ask for `BLUETOOTH_SCAN` (with `neverForLocation`) and
 `BLUETOOTH_CONNECT`:
 
 ```kotlin
-val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(bleUuid(pin))).build()
+val filters = uuids.map { ScanFilter.Builder().setServiceUuid(ParcelUuid(it)).build() }
 val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-scanner.startScan(listOf(filter), settings, found)      // found: the first result's device; then stop
+scanner.startScan(filters, settings, found)             // found: the first result's device; then stop
 val channel = device.createInsecureL2capChannel(psm)   // insecure: no bonding, TLS is the check
 channel.connect()
 ```
+
+The address changes with the UUID where the controller has extended advertising (Bluetooth
+5), each advertisement a set with its own address. With legacy advertising the adapter keeps
+one address until BlueZ's own 15 minutes run out, and that links the UUIDs. `sudo btmon` tells
+which: `LE Set Extended Advertising Parameters`, and at each turn of an epoch `LE Set
+Advertising Set Random Address` with a new address. The rotation hides the computer from
+whoever listens to advertisements; whoever connects still reads the certificate, the same
+every time.
 
 TLS then goes over the channel's two streams, by an `SSLEngine` (the launcher's `TlsPipe`, in
 `deck/Wire.kt`), and the pin is checked before anything is sent, as over the network. On top
@@ -154,8 +198,8 @@ for. Preferences, Devices marks a device whose last request came over Bluetooth.
 ## Requests
 
 HTTPS, HTTP/1.1, JSON in and out (`Content-Type: application/json`, a body of 4 KB at
-most; Vector's are the exception), read only once the token says who sends it. Connections
-may be kept open; the computer closes them after 15 s idle, and after an answer that ends
+most; Vector's and the probe's are the exceptions), read only once the token says who sends it. Connections
+may be kept open; the computer closes them after 10 s idle, and after an answer that ends
 one (a `401`, a `429`, a body too big), which then says `Connection: close`. It holds 32 at
 once, from every phone together: one more is closed before its handshake.
 
@@ -178,14 +222,17 @@ No token. Whether it is there; which computer, the phone has from the QR.
 No token.
 
 ```json
-{ "code": "7JTX39F4", "device": "Phone" }
+{ "code": "7JTX39F4", "device": "Phone", "ble": 2 }
 ```
 
 ```json
-{ "token": "…43 characters…", "device": "3f9a1c2e", "name": "nihil" }
+{ "token": "…43 characters…", "device": "3f9a1c2e", "name": "nihil",
+  "ble": { "psm": 129, "key": "…43 characters…", "epoch": 900 } }
 ```
 
-`device` is the phone's id on the computer; the name it sent is cut at 40 characters.
+`device` is the phone's id on the computer; the name it sent is cut at 40 characters. `"ble":
+2`: the phone looks for the rotating UUID. `ble` comes when the computer is on Bluetooth, with
+`uuid` while the pin's is announced (Without a network: Bluetooth).
 `403` `wrong` for a code that doesn't pair, wrong, run out or used alike: the answer says
 nothing of when the computer is pairing. `429` `wait` past thirty wrong codes a minute.
 
@@ -309,9 +356,10 @@ nihil-deck vector status
 Copy, save, open and clear take what came out of `in/`. What a password manager copies
 (`x-kde-passwordManagerHint`) is not sent.
 
-### `POST /v1/caffeine`, `POST /v1/night`
+### `POST /v1/caffeine`, `POST /v1/night`, `POST /v1/dnd`
 
-Caffeine (the screen stays awake) and night light, as the quick settings turn them:
+Caffeine (the screen stays awake), night light and Do not disturb, as the quick settings turn
+them:
 
 ```json
 { "action": "toggle" }
@@ -326,16 +374,28 @@ Caffeine (the screen stays awake) and night light, as the quick settings turn th
 ### `GET /v1/state`
 
 What plays and the volume, for the deck to show (each `null` when there is none), and
-whether caffeine and night light are on (left out when the shell doesn't say):
+whether caffeine, night light and Do not disturb are on (left out when the shell doesn't say);
+`ble`, as in `POST /v1/pair`, when the computer is on Bluetooth. `?ble=2`: the device looks for
+the rotating UUID.
 
 ```json
 {
   "media": { "title": "Song", "artist": "Someone", "player": "Spotify", "playing": true },
   "volume": { "level": 45, "muted": false },
   "caffeine": false,
-  "night": true
+  "night": true,
+  "dnd": false,
+  "ble": { "psm": 129, "key": "…43 characters…", "epoch": 900 }
 }
 ```
+
+### `GET /v1/probe?bytes={n}`, `POST /v1/probe`
+
+For a device's network test, to measure how fast a way to the computer is. `GET` answers with
+`n` zero bytes (`application/octet-stream`), 1 MB at most, whatever more it asks for; `POST`
+reads a body of up to 1 MB and throws it away, `{ "bytes": 262144 }`. The connection stays
+open after both. `400` `invalid` for an `n` that isn't a number, `413` `big` for a body past
+1 MB.
 
 ### `POST /v1/unpair`
 
@@ -350,9 +410,10 @@ A status and `{ "error": "…" }`:
 | 400 | `body`, `action`, `invalid` | A request it does not take |
 | 401 | `unpaired` | The token is not known (forgotten in Preferences, or not seen in 90 days): drop it, offer to pair again |
 | 403 | `wrong` | A code that doesn't pair (wrong, run out or used): show the QR again |
-| 404 | `path`, `unknown`, `icon`, `vector` | No such path, app, icon or thing in Vector |
+| 403 | `declined` | Pairing was not allowed, or not answered within 8 seconds, and its code is spent: say so, and pair again with a new one |
+| 404 | `path`, `unknown`, `icon`, `cover`, `vector` | No such path, app, icon, cover or thing in Vector |
 | 409 | `busy` | This device is already sending something to Vector |
-| 413 | `big` | More than Vector takes, 100 MB |
+| 413 | `big` | More than Vector takes, 100 MB, or the probe, 1 MB |
 | 429 | `wait` | Ten failures (a token, a code) from that address in a minute, or thirty wrong codes from anyone: wait one. With IPv6, an address counts with the rest of its /64, which one device can take any of |
 | 507 | `full` | The computer's disk has no room for it |
 | 503 | `shell`, `volume`, `lock`, `trackpad`, `vector` | The shell (or the sound, the lock, the trackpad, Vector) is not answering |
@@ -363,7 +424,9 @@ A status and `{ "error": "…" }`:
 - The token is a password: keep it encrypted (Android Keystore), never in logs.
 - No pin, no request: a certificate that doesn't match is not the computer.
 - A `401` means the computer forgot the phone: forget the token too.
-- Several computers can be paired, each with its own name, pin and token.
+- A device is the deck of one computer at a time. Once it pairs with another (or again with
+  the same one), it sends `POST /v1/unpair` with the old token to the one before, when that
+  one answers, and forgets it.
 
 ## The cover
 
@@ -444,8 +507,9 @@ apart, so with the deck on, a program run as the user is trusted as far as the u
 ## The watch
 
 A watch has no camera for the QR. [NIHIL for Wear OS](https://github.com/poligle/Nihil-Wear)
-takes the same invitation from `nihil-deck pair --json`, handed to it by adb (its
-`tools/watch invite`), and pairs with `POST /v1/pair` as the phone does: to this
-computer it is one more device, listed and forgotten as a phone is. It reaches the
-computer over the phone's Bluetooth when that gets here, over Wi-Fi asked for when it
-doesn't.
+takes the same invitation from `nihil-deck pair --json`, handed to it by adb (`nihil watch`,
+or `tools/watch invite` in a checkout of the watch's repository), and pairs with
+`POST /v1/pair` as the phone does, over the network or over Bluetooth straight to this
+computer: to this computer it is one more device, listed and forgotten as a phone is. It
+reaches the computer over its default network, usually the phone's Bluetooth, then over
+Bluetooth straight to it, then over Wi-Fi asked for.

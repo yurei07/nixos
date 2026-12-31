@@ -26,13 +26,13 @@ Item {
         DotText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clock.date, "HH")
-            font.pixelSize: 20
+            font.pixelSize: Tokens.dotSmall
         }
 
         DotText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clock.date, "mm")
-            font.pixelSize: 20
+            font.pixelSize: Tokens.dotSmall
             color: Tokens.dim
         }
     }

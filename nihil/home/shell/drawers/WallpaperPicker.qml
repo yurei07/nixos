@@ -15,6 +15,12 @@ Item {
     // the wallpaper goes back to the one it was.
     property bool kept: false
     readonly property var names: Config.wallpapers
+    readonly property real cardW: 208
+    readonly property real small: 0.86
+    readonly property real gap: 14
+
+    // The chosen card whole and the rest smaller, the gaps between them and the drawer's sides.
+    implicitWidth: Math.max(0, names.length - 1) * (Math.round(cardW * small) + gap) + cardW + 2 * Tokens.drawerPadding
 
     // Shown once the arrows rest a moment: a key held down doesn't start a set for every step.
     function show(i: int): void {
@@ -95,21 +101,23 @@ Item {
     ListView {
         id: list
         anchors.fill: parent
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        anchors.topMargin: 22
+        anchors.leftMargin: Tokens.drawerPadding
+        anchors.rightMargin: Tokens.drawerPadding
+        anchors.topMargin: Tokens.drawerPaddingTop
         anchors.bottomMargin: 48
         orientation: ListView.Horizontal
-        spacing: 14
+        spacing: root.gap
         clip: true
         model: root.names
         currentIndex: root.index
         highlightMoveDuration: Tokens.animFast
         boundsBehavior: Flickable.StopAtBounds
-        // However many there are, the chosen one in the middle, where it can be.
+        // However many there are, the chosen one in the middle, where it can be; with too few to
+        // fill the drawer, all of them.
         highlightRangeMode: ListView.ApplyRange
-        preferredHighlightBegin: (width - 208) / 2
-        preferredHighlightEnd: (width + 208) / 2
+        preferredHighlightBegin: (width - root.cardW) / 2
+        preferredHighlightEnd: (width + root.cardW) / 2
+        leftMargin: Math.max(0, (width - contentWidth) / 2)
 
         delegate: Surface {
             id: card
@@ -118,17 +126,19 @@ Item {
             required property int index
 
             readonly property bool chosen: card.index === root.index
+            // The chosen one as it is, the rest smaller: the card itself, not a picture of it, so
+            // the gaps stay as they are and its name and its line keep their size.
+            property real fraction: chosen ? 1 : root.small
 
-            width: 208
-            height: ListView.view.height
-            // The chosen one as it is, the rest smaller.
-            scale: chosen ? 1 : 0.86
-            radius: 14
+            Behavior on fraction { NumberAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
+
+            width: Math.round(root.cardW * fraction)
+            height: Math.round(ListView.view.height * fraction)
+            y: Math.round((ListView.view.height - height) / 2)
+            radius: Tokens.radiusCard
             color: Tokens.surface
             border.width: chosen ? 2 : 1
-            border.color: chosen ? Tokens.ink : Tokens.line
-
-            Behavior on scale { NumberAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
+            border.color: chosen ? Tokens.ink : area.containsMouse ? Tokens.muted : Tokens.line
 
             // Rounded with the card, inside its line.
             ClippingRectangle {
@@ -150,12 +160,14 @@ Item {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 10
-                text: Case.sentence(card.modelData.replace(/[-_]/g, " "))
+                text: Machine.wallpaperName(card.modelData)
                 color: card.chosen ? Tokens.ink : Tokens.dim
             }
 
             MouseArea {
+                id: area
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.choose(card.index)
             }

@@ -47,6 +47,18 @@ function size(value) {
     return null;
 }
 
+// A place as it's kept: how far from the edges of the desktop it keeps to, and which, [x, y,
+// "left" or "right", "top" or "bottom"]; or, kept before places kept to edges, [x, y] from the top
+// left, read as it was. null if it's neither.
+function place(at) {
+    if (!Array.isArray(at) || (at.length !== 2 && at.length !== 4) || !at.slice(0, 2).every(n => Number.isFinite(n) && n >= 0))
+        return null;
+    const xy = [Math.round(at[0]), Math.round(at[1])];
+    if (at.length === 2)
+        return xy;
+    return (at[2] === "left" || at[2] === "right") && (at[3] === "top" || at[3] === "bottom") ? xy.concat([at[2], at[3]]) : null;
+}
+
 // What widgets.json holds, of widgets there are and in shapes that make sense: null if it isn't
 // JSON. An older file was only the list of those on; on is null when it says nothing of them.
 function read(text, kinds) {
@@ -61,8 +73,9 @@ function read(text, kinds) {
     if (Array.isArray(on))
         out.on = on.filter((name, i) => typeof name === "string" && known(name, kinds) && on.indexOf(name) === i);
     for (const [name, at] of Object.entries(kept?.at ?? {})) {
-        if (known(name, kinds) && Array.isArray(at) && at.length === 2 && at.every(n => Number.isFinite(n) && n >= 0))
-            out.at[name] = [Math.round(at[0]), Math.round(at[1])];
+        const where = place(at);
+        if (known(name, kinds) && where !== null)
+            out.at[name] = where;
     }
     for (const [name, value] of Object.entries(kept?.size ?? {})) {
         const shape = size(value);

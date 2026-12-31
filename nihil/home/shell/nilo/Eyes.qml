@@ -103,7 +103,7 @@ Item {
     SequentialAnimation {
         id: bounce
         NumberAnimation { target: root; property: "squash"; to: 0.86; duration: 50; easing.type: Easing.OutQuad }
-        NumberAnimation { target: root; property: "squash"; to: 1; duration: 140; easing.type: Easing.OutBack }
+        NumberAnimation { target: root; property: "squash"; to: 1; duration: Tokens.animFast; easing.type: Easing.OutBack }
     }
 
     Timer {

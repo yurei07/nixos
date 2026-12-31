@@ -15,7 +15,7 @@ Column {
     Txt {
         width: root.width
         text: root.title
-        font.pixelSize: 22
+        font.pixelSize: Tokens.textHeading
     }
 
     Txt {
@@ -23,7 +23,7 @@ Column {
         width: root.width
         text: root.sub
         color: Tokens.dim
-        font.pixelSize: 13
+        font.pixelSize: Tokens.textSmall
         wrapMode: Text.WordWrap
         elide: Text.ElideNone
     }

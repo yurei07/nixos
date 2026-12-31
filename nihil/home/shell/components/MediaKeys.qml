@@ -6,9 +6,9 @@ import qs.services
 // Previous, play or pause, next: the Dashboard's and the desktop's, the same, and off with nothing
 // to play.
 Row {
-    property int size: 32
+    property int size: 36
 
-    spacing: size >= 32 ? 8 : 6
+    spacing: size >= 36 ? 8 : 6
     enabled: Media.active !== null
     opacity: enabled ? 1 : 0.35
 

@@ -119,7 +119,8 @@ With the clone, updating is `git -C ~/Nihil-Shell pull`, then `nihil update`. Le
 latest NIHIL (and the NixOS it pins) and rebuilds. Nothing of yours is in the repository,
 so updating never touches it. The quick settings have it too: a dot on their update button
 when GitHub has something newer, how many commits with the pointer on it, and which ones
-with a click, next to the password that updates.
+with a click, next to the password that updates. `nihil check` asks GitHub's API with
+`GH_TOKEN` or `GITHUB_TOKEN` when one is set.
 
 ```bash
 nihil update      # the latest NIHIL, then rebuild

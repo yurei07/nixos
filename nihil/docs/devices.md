@@ -25,7 +25,8 @@ mDNS (`_nihil-deck._tcp`).
 
 On the phone the deck is one landscape screen in workspaces: the music and the volume in one;
 the apps and the webs in the next, each with its icon; the trackpad in the last. Above them, this computer's caffeine,
-night light and lock, with the desktop's own icons and lit while on. The apps' come from this
+night light and lock, with the desktop's own icons and lit while on, and Focus, Do not disturb here and on the phone at
+once (`POST /v1/dnd`). The apps' come from this
 computer's icon theme; the webs' (`GET /v1/favicon`) are found by this computer on each site,
 only at public addresses and kept a week, so the phone talks to no one else. The phone reads
 the QR with a reader of its own, and sharing a web to *Open on the computer* opens it here. It

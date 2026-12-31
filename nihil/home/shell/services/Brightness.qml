@@ -24,6 +24,8 @@ Singleton {
         Quickshell.execDetached(args);
     }
 
+    // Backlights alone: with none, brightnessctl takes a keyboard LED, Caps Lock's or Num Lock's,
+    // and the row would move it. A line each, as there may be more than one: the first is shown.
     Process {
         id: reader
         command: [Config.cmd.brightnessctl, "-l", "-m"]

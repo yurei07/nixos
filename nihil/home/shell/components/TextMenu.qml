@@ -18,7 +18,7 @@ QQC.Menu {
 
     background: Rectangle {
         implicitWidth: 200
-        radius: 12
+        radius: Tokens.radiusCard
         color: Tokens.surface
         border.width: 1
         border.color: Tokens.line
@@ -31,16 +31,16 @@ QQC.Menu {
         padding: 0
 
         contentItem: Txt {
-            leftPadding: 12
-            rightPadding: 12
+            leftPadding: Tokens.fieldPadding
+            rightPadding: Tokens.fieldPadding
             text: item.text
-            color: item.enabled ? Tokens.ink : Tokens.off
-            font.pixelSize: 13
+            color: item.enabled ? Tokens.ink : Tokens.faint
+            font.pixelSize: Tokens.textSmall
             verticalAlignment: Text.AlignVCenter
         }
 
         background: Rectangle {
-            radius: 8
+            radius: Tokens.radiusControl
             color: item.highlighted && item.enabled ? Tokens.raised : "transparent"
         }
     }

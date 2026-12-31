@@ -126,7 +126,7 @@ Singleton {
         return String(text).replace(/<(?!\/?(?:b|i|u)>|br\s*\/?>)/gi, "&lt;");
     }
 
-    onDndChanged: Quickshell.execDetached([Config.cmd.sh, "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" > \"$1\"",
+    onDndChanged: Quickshell.execDetached([Config.cmd.sh, "-c", "install -d -m 700 \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" > \"$1\"",
                                            "sh", root.dndFile, root.dnd ? "on" : "off"])
 
     FileView {
@@ -184,5 +184,14 @@ Singleton {
         function clear(): void { root.clear(); }
         function hide(): void { root.hidePopups(); }
         function toggleDnd(): void { root.dnd = !root.dnd; }
+    }
+
+    IpcHandler {
+        target: "dnd"
+
+        function toggle(): void { root.dnd = !root.dnd; }
+        function on(): void { root.dnd = true; }
+        function off(): void { root.dnd = false; }
+        function status(): string { return root.dnd ? "on" : "off"; }
     }
 }

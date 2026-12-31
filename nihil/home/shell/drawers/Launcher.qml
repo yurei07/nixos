@@ -30,7 +30,7 @@ Item {
         { id: "lock", name: Lang.actLock, hint: Lang.hintSession, keys: "lock", glyph: Icons.lock, command: [Config.cmd.lock] },
         { id: "suspend", name: Lang.actSuspend, hint: Lang.hintSystem, keys: "sleep suspend", glyph: Icons.sleep, command: [Config.cmd.systemctl, "suspend"] },
         { id: "reboot", name: Lang.actReboot, hint: Lang.hintSystem, keys: "reboot restart", glyph: Icons.restart, command: [Config.cmd.systemctl, "reboot"], confirm: true },
-        { id: "power", name: Lang.actPowerOff, hint: Lang.hintSystem, keys: "power off shutdown", glyph: Icons.power, command: [Config.cmd.powerOff], confirm: true, danger: true },
+        { id: "power", name: Lang.actPowerOff, hint: Lang.hintSystem, keys: "power off shutdown", glyph: Icons.power, command: [Config.cmd.powerOff], confirm: true },
         { id: "logout", name: Lang.actLogout, hint: Lang.hintSession, keys: "logout exit", glyph: Icons.logout, command: [Config.cmd.uwsm, "stop"], confirm: true },
         { id: "next", name: Lang.actNextWallpaper, hint: Lang.hintWallpaper, keys: "wallpaper next", glyph: Icons.image, command: [Config.cmd.wallpaper, "next"] },
         { id: "prev", name: Lang.actPrevWallpaper, hint: Lang.hintWallpaper, keys: "wallpaper previous", glyph: Icons.image, command: [Config.cmd.wallpaper, "prev"] },
@@ -187,9 +187,9 @@ Item {
 
     NiloView {
         id: niloView
-        x: 24
+        x: Tokens.drawerPadding
         y: 14
-        width: parent.width - 48
+        width: parent.width - 2 * Tokens.drawerPadding
         height: Math.max(0, search.y - y - 16)
         visible: root.niloP > 0 && root.opacity > 0
         opacity: root.niloP
@@ -202,11 +202,12 @@ Item {
 
     Surface {
         id: search
-        x: 24
-        y: 24 + root.niloP * (root.height - height - 74)
-        width: parent.width - 48
+        x: Tokens.drawerPadding
+        // At the top, or with Nilo at the foot, 50 from it.
+        y: Tokens.drawerPaddingTop + root.niloP * (root.height - height - 50 - Tokens.drawerPaddingTop)
+        width: parent.width - 2 * Tokens.drawerPadding
         height: 48
-        radius: 12
+        radius: Tokens.radiusCard
         color: Tokens.surface
         border.width: 1
         border.color: input.activeFocus ? Tokens.muted : Tokens.line
@@ -239,8 +240,8 @@ Item {
             }
             anchors.left: searchIcon.right
             anchors.right: modeLabel.left
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: Tokens.fieldPadding
+            anchors.rightMargin: Tokens.fieldPadding
             anchors.verticalCenter: parent.verticalCenter
             background: null
             color: Tokens.ink
@@ -250,7 +251,7 @@ Item {
             placeholderText: Lang.search
             placeholderTextColor: Tokens.muted
             font.family: Tokens.fontMono
-            font.pixelSize: 14
+            font.pixelSize: Tokens.textSmall
             onTextChanged: root.query = text
             onAccepted: root.accept()
             Keys.onEscapePressed: if (!(root.niloMode && niloView.back())) Drawers.close()
@@ -266,7 +267,7 @@ Item {
                 text: Lang.niloAsk
                 color: Tokens.muted
                 font.family: Tokens.fontMono
-                font.pixelSize: 14
+                font.pixelSize: Tokens.textSmall
             }
 
             TextMetrics {
@@ -286,15 +287,15 @@ Item {
         }
     }
 
+    // Rows whole, as many as fit above the keys, and what doesn't fit said by the line beside.
     GridView {
         id: grid
         anchors.top: search.bottom
-        anchors.bottom: hints.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: 24
+        anchors.margins: Tokens.drawerPadding
         anchors.topMargin: 14
-        anchors.bottomMargin: 10
+        height: Math.max(0, Math.floor((hints.y - 10 - y) / cellHeight) * cellHeight)
         visible: root.mode === "apps"
         clip: true
         cellWidth: width / 7
@@ -318,7 +319,7 @@ Item {
             Surface {
                 anchors.fill: parent
                 anchors.margins: 4
-                radius: 18
+                radius: Tokens.radiusCard
                 color: cell.selected ? Tokens.raised : "transparent"
                 border.width: cell.selected ? 1 : 0
                 border.color: Tokens.line
@@ -354,15 +355,15 @@ Item {
         }
     }
 
+    // As the grid: rows of 44, ListRow's, and 2 between them.
     ListView {
         id: list
         anchors.top: search.bottom
-        anchors.bottom: hints.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: 24
+        anchors.margins: Tokens.drawerPadding
         anchors.topMargin: 14
-        anchors.bottomMargin: 10
+        height: Math.max(0, Math.floor((hints.y - 10 - y + spacing) / (44 + spacing)) * (44 + spacing) - spacing)
         visible: root.mode === "actions"
         clip: true
         spacing: 2
@@ -371,53 +372,43 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
 
-        delegate: Surface {
+        delegate: ListRow {
             id: row
 
             required property var modelData
             required property int index
 
-            readonly property bool selected: ListView.isCurrentItem
             readonly property bool isArmed: root.armed === modelData.id
 
             width: list.width
-            height: 44
-            radius: 14
-            color: isArmed ? Tokens.interrupt : (selected ? Tokens.raised : "transparent")
-
-            Ico {
-                id: glyph
-                anchors.left: parent.left
-                anchors.leftMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
-                glyph: row.modelData.glyph
-                color: row.isArmed ? Tokens.ink : (row.modelData.danger ? Tokens.interrupt : (row.selected ? Tokens.ink : Tokens.dim))
+            activeFocusOnTab: false
+            glyph: modelData.glyph
+            title: modelData.name
+            detail: isArmed ? Lang.confirmAgain : modelData.hint
+            chosen: ListView.isCurrentItem
+            danger: isArmed
+            onHoveredChanged: {
+                if (hovered)
+                    list.currentIndex = index;
             }
-
-            Txt {
-                anchors.left: glyph.right
-                anchors.leftMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                text: row.modelData.name
-                color: row.selected || row.isArmed ? Tokens.ink : Tokens.dim
-            }
-
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
-                text: row.isArmed ? Lang.confirmAgain : row.modelData.hint
-                color: row.isArmed ? Tokens.ink : Tokens.muted
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onEntered: list.currentIndex = row.index
-                onClicked: root.runAction(row.modelData)
-            }
+            onClicked: root.runAction(modelData)
         }
+    }
+
+    Scroller {
+        target: grid
+        anchors.left: grid.right
+        anchors.leftMargin: (Tokens.drawerPadding - width) / 2
+        anchors.top: grid.top
+        anchors.bottom: grid.bottom
+    }
+
+    Scroller {
+        target: list
+        anchors.left: list.right
+        anchors.leftMargin: (Tokens.drawerPadding - width) / 2
+        anchors.top: list.top
+        anchors.bottom: list.bottom
     }
 
     // Armed, an action waits a few seconds for its second Enter or click, as the panel's do.
@@ -449,8 +440,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             text: root.result || "0"
-            font.pixelSize: 56
-            color: root.result ? Tokens.ink : Tokens.off
+            font.pixelSize: Tokens.dotLarge
+            color: root.result ? Tokens.ink : Tokens.faint
         }
     }
 

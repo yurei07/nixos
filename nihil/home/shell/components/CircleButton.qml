@@ -8,9 +8,16 @@ Surface {
     // What it does, in words: its name for a screen reader, and shown beside it after a moment
     // under the pointer, or while it has the keyboard's focus. A glyph alone says too little.
     required property string label
+    // 36, or 28 beside a list's title, in a row or on a card.
     property int size: 36
+    property int glyphSize: Math.round(size * 0.45)
+    // Armed: a second click does it. Ringed in red then, and never at rest.
     property bool danger: false
     property bool filled: false
+    // On, as the launcher's logo while it's open: the glyph in ink.
+    property bool lit: false
+    // No ring at rest, only under the pointer: a close, a card's tools, the bar's.
+    property bool bare: false
     readonly property alias hovered: area.containsMouse
     property bool lingered: false
 
@@ -26,7 +33,7 @@ Surface {
     activeFocusOnTab: true
     radius: size / 2
     color: filled ? Tokens.ink : (area.containsMouse ? Tokens.raised : "transparent")
-    border.width: filled ? 0 : 1
+    border.width: filled || (bare && !danger && !area.containsMouse) ? 0 : 1
     border.color: danger ? Tokens.interrupt : Tokens.line
 
     Accessible.role: Accessible.Button
@@ -41,8 +48,8 @@ Surface {
     Ico {
         anchors.centerIn: parent
         glyph: root.glyph
-        font.pixelSize: Math.round(root.size * 0.45)
-        color: root.filled ? Tokens.black : (root.danger ? Tokens.interrupt : (area.containsMouse ? Tokens.ink : Tokens.dim))
+        font.pixelSize: root.glyphSize
+        color: root.filled ? Tokens.black : root.danger || root.lit || area.containsMouse ? Tokens.ink : Tokens.dim
     }
 
     FocusRing {
@@ -94,7 +101,7 @@ Surface {
         y: below ? parent.height + 8 : -height - 8
         width: words.implicitWidth + 16
         height: words.implicitHeight + 8
-        radius: 6
+        radius: Tokens.radiusSmall
         color: Tokens.raised
         border.width: 1
         border.color: Tokens.line

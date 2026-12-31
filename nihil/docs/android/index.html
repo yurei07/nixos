@@ -13,7 +13,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="NIHIL for Android">
-<meta property="og:description" content="A monochrome, dot-matrix launcher for Android.">
+<meta property="og:description" content="The NIHIL language on the phone: the wallpaper set into a black frame, a clock made of LEDs, a drawer that grows out of the frame, and the phone as a deck and a trackpad for your computer. Open source, no ads, no tracking.">
+<meta property="og:locale" content="en_GB">
 <meta property="og:url" content="https://nihilshell.com/android/">
 <meta property="og:site_name" content="NIHIL">
 <meta property="og:image" content="https://nihilshell.com/assets/og-android.png">
@@ -21,6 +22,7 @@
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="NIHIL in dots, ex nihilo: a monochrome, dot-matrix launcher for Android">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://nihilshell.com/assets/og-android.png">
 <link rel="preload" href="../assets/fonts/space-grotesk.woff" as="font" type="font/woff" crossorigin>
 <script>document.documentElement.classList.add("js", "staging");</script>
 <link rel="stylesheet" href="../assets/site.css">
@@ -177,9 +179,9 @@ html:not(.js) .say::before, html:not(.js) .say::after { display: none; }
         <h2>The phone as a deck</h2>
         <p>Paired with the QR in the computer's Preferences: its music, volume and lock, in landscape.</p>
       </li>
-      <li class="say" data-name="Apps and webs" data-shape="wide" data-src="../assets/screens/android/deck-apps.webp"
-        data-alt="The deck's second workspace: the computer's apps with their icons, and the webs kept on the phone with their favicons.">
-        <h2>Its apps and webs</h2>
+      <li class="say" data-name="Apps and sites" data-shape="wide" data-src="../assets/screens/android/deck-apps.webp"
+        data-alt="The deck's second workspace: the computer's apps with their icons, and the sites kept on the phone with their favicons.">
+        <h2>Its apps and sites</h2>
         <p>The computer's apps, with its own icons, open from here.</p>
       </li>
       <li class="say" data-name="Trackpad" data-shape="wide" data-src="../assets/screens/android/deck-trackpad.webp"
@@ -202,7 +204,7 @@ html:not(.js) .say::before, html:not(.js) .say::after { display: none; }
     <section class="block" id="privacy" aria-labelledby="privacy-title">
       <div class="prose">
         <h2 id="privacy-title">Only your computer</h2>
-        <p class="quiet">NIHIL talks to nothing but your own computer, and only once you pair it as a deck. No ads, no analytics, no account.</p>
+        <p class="quiet">NIHIL talks to nothing but your own computer, over the network or Bluetooth, and only once you pair it as a deck. No ads, no analytics, no account.</p>
       </div>
       <dl class="rows">
         <div><dt>SET_WALLPAPER</dt><dd>The wallpaper studio, and NIHIL's wallpaper the first time it is home</dd></div>
@@ -210,9 +212,15 @@ html:not(.js) .say::before, html:not(.js) .say::after { display: none; }
         <div><dt>REQUEST_DELETE_PACKAGES</dt><dd>Uninstall, in an app's menu</dd></div>
         <div><dt>INTERNET</dt><dd>The deck, only ever to the computer it was paired with</dd></div>
         <div><dt>CAMERA</dt><dd>Reading the computer's pairing QR; the frames never leave the phone</dd></div>
-        <div><dt>POST_NOTIFICATIONS</dt><dd>Telling you when the computer sends something</dd></div>
+        <div><dt>BLUETOOTH_SCAN</dt><dd>Finding the paired computer when no network reaches it, never where you are</dd></div>
+        <div><dt>BLUETOOTH_CONNECT</dt><dd>Opening a channel to it</dd></div>
+        <div><dt>POST_NOTIFICATIONS</dt><dd>Telling you when the computer sends something, and what went and what didn't</dd></div>
+        <div><dt>ACCESS_WIFI_STATE</dt><dd>Whether Wi-Fi is on, beside its switch</dd></div>
+        <div><dt>ACCESS_NETWORK_STATE</dt><dd>Whether mobile data is on, beside its switch</dd></div>
         <div><dt>Notification access <span>optional</span></dt><dd>The light on the frame and the unread icons: which app posted, never the text</dd></div>
         <div><dt>Accessibility <span>optional</span></dt><dd>The double tap to lock, and the light over other apps; it reads nothing on the screen</dd></div>
+        <div><dt>Shizuku <span>optional</span></dt><dd>The switches NIHIL turns as the shell, and pausing or force-stopping an app, only when you tap</dd></div>
+        <div><dt>WRITE_SECURE_SETTINGS <span>optional</span></dt><dd>Location, battery saver, greyscale and NIHIL's own accessibility switch; only adb or Shizuku can grant it</dd></div>
       </dl>
     </section>
 

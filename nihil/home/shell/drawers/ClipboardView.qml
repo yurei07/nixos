@@ -12,8 +12,9 @@ Item {
     property bool active: false
 
     readonly property real rowHeight: 52
+    readonly property real listTop: Tokens.drawerPaddingTop + 28
 
-    implicitHeight: 46 + Math.max(1, Clipboard.items.length) * rowHeight + 12
+    implicitHeight: listTop + Math.max(1, Clipboard.items.length) * rowHeight + 48
 
     onActiveChanged: if (active) keys.forceActiveFocus()
 
@@ -24,15 +25,17 @@ Item {
 
         Keys.onPressed: event => {
             const back = (event.modifiers & Qt.ShiftModifier) !== 0;
-            if (event.key === Clipboard.keyCode || event.key === Qt.Key_Tab || event.key === Qt.Key_Down)
+            if (Clipboard.isOwn(event.key, event.modifiers))
+                Clipboard.cancel();
+            else if (event.key === Clipboard.keyCode || event.key === Qt.Key_Tab || event.key === Qt.Key_Down || event.key === Qt.Key_Right)
                 Clipboard.step(back ? -1 : 1);
-            else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up)
+            else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up || event.key === Qt.Key_Left)
                 Clipboard.step(-1);
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 Clipboard.paste();
             else if (event.key === Qt.Key_Escape)
                 Clipboard.cancel();
-            else if (event.key === Qt.Key_Delete)
+            else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace)
                 Clipboard.forgetChosen();
             else
                 return;
@@ -48,28 +51,29 @@ Item {
     }
 
     Label {
-        x: 26
-        y: 18
+        x: Tokens.drawerPadding
+        y: Tokens.drawerPaddingTop
         text: Lang.clipTitle
     }
 
     Txt {
-        x: 26
-        y: 46
+        x: Tokens.drawerPadding
+        y: root.listTop
         height: root.rowHeight
         visible: Clipboard.items.length === 0
         text: Lang.clipEmpty
         color: Tokens.muted
-        font.pixelSize: 13
+        font.pixelSize: Tokens.textSmall
     }
 
+    // An entry's words under the title: the list reaches out by the 16 its rows keep inside.
     ListView {
         id: list
         anchors.fill: parent
-        anchors.topMargin: 46
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        anchors.bottomMargin: 12
+        anchors.topMargin: root.listTop
+        anchors.leftMargin: Tokens.drawerPadding - 16
+        anchors.rightMargin: Tokens.drawerPadding - 16
+        anchors.bottomMargin: 48
         clip: true
         interactive: contentHeight > height
         model: Clipboard.items
@@ -86,7 +90,7 @@ Item {
 
             readonly property bool chosen: row.index === Clipboard.index
             readonly property string kind: modelData.kind
-            readonly property bool hovered: area.containsMouse || forgetArea.containsMouse
+            readonly property bool hovered: area.containsMouse || forget.hovered
 
             width: ListView.view.width
             height: root.rowHeight
@@ -94,7 +98,7 @@ Item {
             Surface {
                 anchors.fill: parent
                 radius: Tokens.drawerRadius - 12
-                color: row.chosen ? Tokens.raised : row.hovered ? Tokens.surface : "transparent"
+                color: row.chosen || row.hovered ? Tokens.raised : "transparent"
             }
 
             MouseArea {
@@ -109,8 +113,8 @@ Item {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
+                anchors.leftMargin: Tokens.rowPadding
+                anchors.rightMargin: Tokens.rowPadding
                 spacing: 14
 
                 Rectangle {
@@ -127,7 +131,7 @@ Item {
 
                     Surface {
                         anchors.fill: parent
-                        radius: 6
+                        radius: Tokens.radiusSmall
                         color: Tokens.surface
                     }
 
@@ -158,7 +162,7 @@ Item {
                     Rectangle {
                         id: corners
                         anchors.fill: parent
-                        radius: 6
+                        radius: Tokens.radiusSmall
                         visible: false
                         layer.enabled: true
                     }
@@ -182,29 +186,30 @@ Item {
                     maximumLineCount: 2
                     lineHeight: 1.15
                     font.family: row.kind === "colour" || row.kind === "image" ? Tokens.fontMono : Tokens.fontSans
-                    font.pixelSize: row.kind === "colour" || row.kind === "image" ? 12 : 13
+                    font.pixelSize: row.kind === "colour" || row.kind === "image" ? Tokens.textCaption : Tokens.textSmall
                 }
 
-                Ico {
+                // Delete forgets the chosen one from the keyboard: Tab stays with the list.
+                CircleButton {
+                    id: forget
+                    activeFocusOnTab: false
+                    size: 28
+                    bare: true
+                    glyphSize: 14
                     glyph: Icons.close
-                    font.pixelSize: 14
+                    label: Lang.clipForget
                     opacity: row.hovered || row.chosen ? 1 : 0
-                    color: forgetArea.containsMouse ? Tokens.interrupt : Tokens.muted
-
-                    MouseArea {
-                        id: forgetArea
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        enabled: row.hovered || row.chosen
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        Accessible.role: Accessible.Button
-                        Accessible.name: Lang.clipForget
-                        Accessible.onPressAction: Clipboard.forget(row.modelData.id)
-                        onClicked: Clipboard.forget(row.modelData.id)
-                    }
+                    enabled: row.hovered || row.chosen
+                    onClicked: Clipboard.forget(row.modelData.id)
                 }
             }
         }
+    }
+
+    KeyHints {
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottomMargin: 16
+        text: Lang.clipHint.arg(Case.key(Clipboard.keyName !== "" ? Clipboard.keyName : "Tab"))
     }
 }

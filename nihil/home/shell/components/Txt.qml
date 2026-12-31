@@ -7,7 +7,7 @@ Text {
     textFormat: Text.PlainText
     color: Tokens.ink
     font.family: Tokens.fontSans
-    font.pixelSize: 14
+    font.pixelSize: Tokens.textBody
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
 }

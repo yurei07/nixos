@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
-import qs.theme
 import qs.config
 import qs.services
 import qs.components
@@ -121,7 +120,7 @@ Flickable {
             Field {
                 id: zoneField
                 width: 280
-                placeholder: Lang.cfgTimeZoneSub
+                placeholder: Lang.cfgTimeZonePlaceholder
                 onEdited: text => page.search = text
                 onAccepted: {
                     if (page.matches.length > 0) {
@@ -136,33 +135,14 @@ Flickable {
         Repeater {
             model: page.matches
 
-            Surface {
+            ListRow {
                 required property string modelData
 
-                Layout.fillWidth: true
-                implicitHeight: 32
-                radius: 8
-                color: zoneArea.containsMouse ? Tokens.raised : "transparent"
-
-                Txt {
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 16
-                    text: modelData.replace(/_/g, " ")
-                    font.family: Tokens.fontMono
-                    font.pixelSize: 13
-                    color: zoneArea.containsMouse ? Tokens.ink : Tokens.dim
-                }
-
-                MouseArea {
-                    id: zoneArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        Machine.set("timeZone", modelData);
-                        page.search = "";
-                        zoneField.clear();
-                    }
+                title: modelData.replace(/_/g, " ")
+                onClicked: {
+                    Machine.set("timeZone", modelData);
+                    page.search = "";
+                    zoneField.clear();
                 }
             }
         }

@@ -46,8 +46,7 @@ Scope {
         // OnDemand, not Exclusive: Hyprland drops every focus grab when a layer turns exclusive.
         // A drawer the pointer opened, launcher included, takes no keys: with the pointer left at
         // an edge, what's typed into a window would go to it. A click on it, or its keys, do.
-        WlrLayershell.keyboardFocus: clipKeys ? WlrKeyboardFocus.Exclusive
-            : ((launcherOpen || panelOpen || dashOpen) && !Drawers.byHover) || wallOpen || ovOpen
+        WlrLayershell.keyboardFocus: ((launcherOpen || panelOpen || dashOpen) && !Drawers.byHover) || wallOpen || ovOpen || clipKeys
             ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
         Loader {
@@ -69,6 +68,9 @@ Scope {
         readonly property bool ovOpen: Drawers.isOpen("overview", root.output)
         readonly property bool clipKeys: clipOpen && Clipboard.keyboard
         readonly property bool osdOpen: Osd.shown && Osd.screen === root.output && !panelOpen
+        // Preferences on this screen: the one it was asked on, or the first if that one has gone.
+        readonly property bool prefsOpen: Machine.shown && (Machine.screen === root.output
+            || (Quickshell.screens.every(s => s.name !== Machine.screen) && Quickshell.screens[0] === root.modelData))
 
         property real dashP: dashOpen ? 1 : 0
         property real panelP: panelOpen ? 1 : 0
@@ -77,6 +79,9 @@ Scope {
         property real clipP: clipOpen ? 1 : 0
         property real ovP: ovOpen ? 1 : 0
         property real osdP: osdOpen ? 1 : 0
+        property real prefsP: prefsOpen ? 1 : 0
+        // How much of the scrim is over what's behind the frame: the launcher's or Preferences'.
+        readonly property real veil: Math.max(launcherP, prefsP)
 
         Behavior on dashP { NumberAnimation { duration: Tokens.animDrawer; easing.type: Easing.OutCubic } }
         Behavior on panelP { NumberAnimation { duration: Tokens.animDrawer; easing.type: Easing.OutCubic } }
@@ -85,6 +90,7 @@ Scope {
         Behavior on clipP { NumberAnimation { duration: Tokens.animDrawer; easing.type: Easing.OutCubic } }
         Behavior on ovP { NumberAnimation { duration: Tokens.animDrawer; easing.type: Easing.OutCubic } }
         Behavior on osdP { NumberAnimation { duration: Tokens.animNormal; easing.type: Easing.OutCubic } }
+        Behavior on prefsP { NumberAnimation { duration: Tokens.animNormal; easing.type: Easing.OutCubic } }
 
         function reveal(p: real): real { return Math.max(0, (p - 0.55) / 0.45); }
 
@@ -99,7 +105,7 @@ Scope {
         readonly property real launcherW: Math.min(860, innerW - 120)
         property real launcherD: launcher.niloMode ? Math.min(680, height - 2 * root.edge - 140) : 470
         Behavior on launcherD { NumberAnimation { duration: Tokens.animDrawer; easing.type: Easing.OutCubic } }
-        readonly property real wallW: Math.min(innerW - 120, Math.max(460, Config.wallpapers.length * 222 + 34))
+        readonly property real wallW: Math.min(innerW - 120, Math.max(460, wallPicker.implicitWidth))
         readonly property real wallD: 214
         readonly property real clipW: Math.min(680, innerW - 120)
         property real clipD: Math.min(clipboard.implicitHeight, height - 2 * root.edge - 96)
@@ -149,10 +155,12 @@ Scope {
 
         HyprlandFocusGrab {
             windows: [win]
-            active: ((win.launcherOpen || win.panelOpen || win.dashOpen) && !Drawers.byHover) || win.wallOpen || win.ovOpen
+            active: ((win.launcherOpen || win.panelOpen || win.dashOpen) && !Drawers.byHover) || win.wallOpen || win.ovOpen || win.clipKeys
             onCleared: {
                 if (Drawers.current !== "clipboard")
                     Drawers.close();
+                else if (Clipboard.keyboard)
+                    Clipboard.cancel();
             }
         }
 
@@ -169,7 +177,7 @@ Scope {
                     id: behind
                     output: root.output
                     screenSize: Qt.vector2d(win.width, win.height)
-                    dim: 1 - 0.5 * win.launcherP
+                    dim: 1 - Tokens.scrim * win.veil
                     windows: win.bumps.some(bump => bump.d > 0.5) || popups.shown
                         || Glass.underFrame(behind.monitor, root.inset, root.edge, win.width, win.height)
                 }
@@ -178,7 +186,7 @@ Scope {
             Rectangle {
                 anchors.fill: parent
                 color: Tokens.black
-                opacity: 0.5 * win.launcherP
+                opacity: Tokens.scrim * win.veil
                 visible: opacity > 0
             }
 
@@ -486,6 +494,7 @@ Scope {
                 clip: true
 
                 WallpaperPicker {
+                    id: wallPicker
                     width: win.wallW
                     height: win.wallD
                     active: win.wallOpen
@@ -532,12 +541,13 @@ Scope {
                 }
             }
 
+            // In the corner as a window sits there: its gap from the frame, its corners concentric.
             Popups {
                 id: popups
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.topMargin: root.edge + 14
-                anchors.rightMargin: root.edge + 14
+                anchors.topMargin: root.edge + Tokens.windowGap
+                anchors.rightMargin: root.edge + Tokens.windowGap
                 output: root.output
                 suppressed: win.panelP > 0
             }

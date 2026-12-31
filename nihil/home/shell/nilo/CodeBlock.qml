@@ -22,7 +22,7 @@ Surface {
 
     implicitHeight: head.height + body.implicitHeight + 14
     height: implicitHeight
-    radius: 12
+    radius: Tokens.radiusCard
     color: Tokens.surface
     border.width: 1
     border.color: Tokens.line
@@ -57,10 +57,10 @@ Surface {
         selectByMouse: true
         textFormat: TextEdit.PlainText
         wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-        color: "#E6E6E6"
+        color: Tokens.code
         selectionColor: Tokens.ink
         selectedTextColor: Tokens.black
         font.family: Tokens.fontMono
-        font.pixelSize: 12
+        font.pixelSize: Tokens.textCaption
     }
 }

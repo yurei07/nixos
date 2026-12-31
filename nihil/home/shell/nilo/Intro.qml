@@ -21,9 +21,17 @@ Item {
             .map(part => /^space$/i.test(part) ? Lang.keySpace : Case.key(part));
     }
 
+    // Escape takes back what's being asked, or goes back a page, as the welcome does; on the first,
+    // it closes.
     function back(): bool {
-        if (!asking) return false;
-        access.asking = "";
+        if (asking) {
+            access.asking = "";
+            return true;
+        }
+        if (page === 0) return false;
+        page--;
+        models.current = -1;
+        access.current = -1;
         return true;
     }
 
@@ -123,10 +131,13 @@ Item {
                 width: root.column
                 spacing: 16
 
-                DotText {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                Txt {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
                     text: Lang.introHello
-                    font.pixelSize: 34
+                    font.pixelSize: Tokens.textDisplay
                 }
 
                 Txt {
@@ -136,7 +147,7 @@ Item {
                     elide: Text.ElideNone
                     text: Lang.introLocal
                     color: Tokens.dim
-                    font.pixelSize: 15
+                    font.pixelSize: Tokens.textLarge
                     lineHeight: 1.3
                 }
             }
@@ -153,7 +164,7 @@ Item {
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Lang.introCall
-                    font.pixelSize: 20
+                    font.pixelSize: Tokens.textHeading
                 }
 
                 Column {
@@ -172,7 +183,7 @@ Item {
                     elide: Text.ElideNone
                     text: Case.count(Nilo.settings.keepAlive ?? 5, Lang.introSleepOne, Lang.introSleep)
                     color: Tokens.muted
-                    font.pixelSize: 13
+                    font.pixelSize: Tokens.textSmall
                     lineHeight: 1.3
                 }
             }
@@ -189,7 +200,7 @@ Item {
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Lang.introModel
-                    font.pixelSize: 20
+                    font.pixelSize: Tokens.textHeading
                 }
 
                 Item { width: 1; height: 8 }
@@ -226,7 +237,7 @@ Item {
                     Txt {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Lang.introAccess
-                        font.pixelSize: 20
+                        font.pixelSize: Tokens.textHeading
                     }
                 }
 
@@ -258,7 +269,7 @@ Item {
                 DotText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Lang.introDone
-                    font.pixelSize: 34
+                    font.pixelSize: Tokens.dotTitle
                 }
             }
         }
@@ -271,33 +282,13 @@ Item {
         width: root.column
         height: 40
 
-        Row {
+        Steps {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-
-            Repeater {
-                model: root.pages
-
-                Rectangle {
-                    required property int index
-                    width: index === root.page ? 18 : 6
-                    height: 6
-                    radius: 3
-                    color: index === root.page ? Tokens.ink : index < root.page ? Tokens.dim : Tokens.off
-
-                    Behavior on width { NumberAnimation { duration: Tokens.animNormal; easing.type: Easing.OutCubic } }
-                    Behavior on color { ColorAnimation { duration: Tokens.animNormal } }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        enabled: index < root.page
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.page = index
-                    }
-                }
-            }
+            count: root.pages
+            current: root.page
+            clickable: true
+            onPicked: index => root.page = index
         }
 
         KeyButton {

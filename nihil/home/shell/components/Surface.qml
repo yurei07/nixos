@@ -17,6 +17,27 @@ Item {
         return null;
     }
     readonly property bool glassy: backdrop !== null && backdrop.texture !== null
+    // Inside a layer, as in what a Fade fades, it's drawn into the layer and not onto the window:
+    // the glass finds where it is from where the layer is.
+    readonly property Item layered: {
+        if (!root.glassy)
+            return null;
+        for (let item = root; item && item.glassBackdrop === undefined; item = item.parent) {
+            if (item.layer.enabled)
+                return item;
+        }
+        return null;
+    }
+    readonly property point layerAt: {
+        const host = root.layered;
+        if (host === null)
+            return Qt.point(0, 0);
+        // Where each item it's in is, and its scale, are read so that this follows them as they
+        // move: mapToItem() alone isn't read again.
+        for (let item = host; item; item = item.parent)
+            void [item.x, item.y, item.scale];
+        return host.mapToItem(null, 0, 0);
+    }
 
     Rectangle {
         id: plain
@@ -32,7 +53,8 @@ Item {
         visible: root.glassy && (root.color.a > 0.01 || plain.border.width > 0)
 
         property var backdrop: root.glassy ? root.backdrop.texture : null
-        readonly property real ySign: GraphicsInfo.api === GraphicsInfo.Vulkan ? 1 : -1
+        // A layer's top is at -1 in OpenGL as in Vulkan; the window's, at 1 in OpenGL.
+        readonly property real ySign: root.layered !== null || GraphicsInfo.api === GraphicsInfo.Vulkan ? 1 : -1
         readonly property real radius: Math.min(root.radius, width / 2, height / 2)
         readonly property real transmission: root.pane ? 0.3 : 0.38
         readonly property real refraction: root.pane ? 14 : Math.min(6, 2 + radius / 3)
@@ -45,8 +67,10 @@ Item {
         readonly property real halo: root.pane ? 2.2 : 0.9
         readonly property real wobble: root.pane ? 3 : 1.5
         readonly property vector2d box: Qt.vector2d(width, height)
-        readonly property vector2d win: Qt.vector2d(Window.width, Window.height)
-        readonly property vector2d org: root.glassy ? root.backdrop.origin : Qt.vector2d(0, 0)
+        readonly property vector2d win: root.layered !== null ? Qt.vector2d(root.layered.width, root.layered.height)
+                                                              : Qt.vector2d(Window.width, Window.height)
+        readonly property vector2d org: root.glassy ? Qt.vector2d(root.backdrop.origin.x + root.layerAt.x, root.backdrop.origin.y + root.layerAt.y)
+                                                    : Qt.vector2d(0, 0)
         readonly property vector2d scr: root.glassy ? root.backdrop.screenSize : Qt.vector2d(1, 1)
         readonly property vector4d tint: Qt.vector4d(root.color.r, root.color.g, root.color.b, root.color.a)
 

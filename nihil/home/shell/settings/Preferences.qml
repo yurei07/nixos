@@ -47,15 +47,10 @@ Scope {
             onActivated: Machine.hide()
         }
 
-        Rectangle {
+        // What it's over goes under the frame's scrim, as under the launcher's; a click there closes it.
+        MouseArea {
             anchors.fill: parent
-            color: Tokens.black
-            opacity: 0.7
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: Machine.hide()
-            }
+            onClicked: Machine.hide()
         }
 
         Item {
@@ -71,7 +66,7 @@ Scope {
                 sourceComponent: Backdrop {
                     output: win.target.name
                     screenSize: Qt.vector2d(win.width, win.height)
-                    dim: 0.3
+                    dim: 1 - Tokens.scrim
                     windows: true
                 }
             }

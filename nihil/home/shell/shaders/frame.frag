@@ -118,6 +118,12 @@ vec3 blurred(vec2 uv, float r, float turn, float px) {
     return sum * 0.125;
 }
 
+// What comes through, its brightest channel no more than 0.09 and its hue kept: over the
+// brightest dots, muted text keeps 4.5:1 on a card, a raised one and the frame.
+vec3 capped(vec3 light) {
+    return light * min(1.0, 0.09 / max(max(light.r, light.g), max(light.b, 1e-4)));
+}
+
 vec3 glass(vec2 p, vec2 uv, vec2 n, float depth, vec3 smoke, float through) {
     float px = float(textureSize(backdrop, 0).x) / max(scr.x, 1.0);
 
@@ -145,7 +151,7 @@ vec3 glass(vec2 p, vec2 uv, vec2 n, float depth, vec3 smoke, float through) {
     float uneven = 0.75 + 0.5 * noise(q * 1.7 + vec2(41.0, 3.0));
     vec3 frosted = blurred(at, frost * uneven, grain, px);
     float clarity = smoothstep(10.0, 24.0, bevel);
-    vec3 behind = mix(frosted, clear, smoothstep(0.08, 0.7, k) * clarity) * dim;
+    vec3 behind = capped(mix(frosted, clear, smoothstep(0.08, 0.7, k) * clarity) * dim);
 
     vec3 wide = vec3(0.0);
     float lw = log2(max(frost * 2.2 * px, 1.0));
@@ -153,7 +159,7 @@ vec3 glass(vec2 p, vec2 uv, vec2 n, float depth, vec3 smoke, float through) {
         float a = float(i) * 1.5707963 + 0.7853982 + grain * 0.15;
         wide += textureLod(backdrop, at + vec2(cos(a), sin(a)) * (frost * 1.6) / scr, lw).rgb;
     }
-    wide *= 0.25 * dim;
+    wide = capped(wide * 0.25 * dim);
 
     vec3 col = mix(smoke, behind, through);
     col += wide * scatter * (0.35 + through);

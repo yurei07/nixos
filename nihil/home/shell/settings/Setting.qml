@@ -27,7 +27,7 @@ Item {
         text: root.title
         wrapMode: Text.WordWrap
         elide: Text.ElideNone
-        font.pixelSize: 14
+        font.pixelSize: Tokens.textBody
     }
 
     Column {
@@ -48,7 +48,7 @@ Item {
             width: parent.width
             text: root.sub
             color: Tokens.muted
-            font.pixelSize: 12
+            font.pixelSize: Tokens.textCaption
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
         }
@@ -60,6 +60,5 @@ Item {
         anchors.bottom: parent.bottom
         height: 1
         color: Tokens.line
-        opacity: 0.6
     }
 }

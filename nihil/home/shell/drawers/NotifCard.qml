@@ -19,7 +19,7 @@ Surface {
     readonly property string image: Notifs.picture(notification?.image ?? "")
 
     implicitHeight: content.implicitHeight + 28
-    radius: 18
+    radius: popup ? Tokens.windowRadius : Tokens.radiusCard
     color: Tokens.black
     border.width: 1
     property color borderTint: hover.hovered ? Tokens.muted : Tokens.line
@@ -81,20 +81,18 @@ Surface {
                 text: root.notification?.appName || Lang.notice
             }
 
-            Ico {
-                glyph: Icons.close
-                font.pixelSize: 14
-                color: closeArea.containsMouse ? Tokens.ink : Tokens.muted
+            // As tall as the line it closes: the button reaches past it.
+            Item {
+                Layout.preferredWidth: 14
+                Layout.preferredHeight: 14
 
-                MouseArea {
-                    id: closeArea
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    Accessible.role: Accessible.Button
-                    Accessible.name: Lang.dismiss
-                    Accessible.onPressAction: root.notification.dismiss()
+                CircleButton {
+                    anchors.centerIn: parent
+                    size: 28
+                    bare: true
+                    glyphSize: 14
+                    glyph: Icons.close
+                    label: Lang.dismiss
                     onClicked: root.notification.dismiss()
                 }
             }
@@ -111,7 +109,7 @@ Surface {
                 Txt {
                     Layout.fillWidth: true
                     text: root.notification?.summary ?? ""
-                    font.pixelSize: 15
+                    font.pixelSize: Tokens.textLarge
                     font.weight: Font.Medium
                 }
 
@@ -120,7 +118,7 @@ Surface {
                     text: Notifs.markup(root.notification?.body ?? "")
                     visible: text !== ""
                     color: Tokens.dim
-                    font.pixelSize: 13
+                    font.pixelSize: Tokens.textSmall
                     wrapMode: Text.Wrap
                     maximumLineCount: root.popup ? 4 : 2
                     textFormat: Text.StyledText
@@ -142,7 +140,7 @@ Surface {
             Layout.fillWidth: true
             Layout.topMargin: 4
             visible: root.actions.length > 0
-            spacing: 6
+            spacing: Tokens.gridGap
 
             Repeater {
                 model: root.actions

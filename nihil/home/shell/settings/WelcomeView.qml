@@ -64,6 +64,14 @@ Item {
             root.step--;
     }
 
+    // What's been changed isn't left half done: Skip goes to the last page then, where it's applied.
+    function skip(): void {
+        if (Machine.changes > 0)
+            root.step = root.steps.length - 1;
+        else
+            Machine.endWelcome();
+    }
+
     // Enter goes on and Escape back, as the buttons below. A field keeps its Enter, and a
     // button with the focus answers for itself.
     focus: true
@@ -107,7 +115,7 @@ Item {
 
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "ex nihilo"
+                text: Tokens.motto
                 font.italic: true
             }
 
@@ -119,7 +127,7 @@ Item {
             Txt {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 28
+                font.pixelSize: Tokens.textDisplay
                 text: root.firstName !== "" ? Lang.welHello.arg(root.firstName) : Lang.welHelloAnon
             }
 
@@ -129,7 +137,7 @@ Item {
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
                 color: Tokens.dim
-                font.pixelSize: 15
+                font.pixelSize: Tokens.textLarge
                 text: Lang.welHelloBody
             }
         }
@@ -161,7 +169,7 @@ Item {
                     Txt {
                         text: Case.keys(modelData.key)
                         font.family: Tokens.fontMono
-                        font.pixelSize: 13
+                        font.pixelSize: Tokens.textSmall
                     }
                 }
             }
@@ -218,7 +226,7 @@ Item {
                             anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
                             text: bind.modelData.what
-                            font.pixelSize: 14
+                            font.pixelSize: Tokens.textBody
                         }
 
                         Txt {
@@ -230,7 +238,7 @@ Item {
                             text: Case.keys(bind.modelData.key)
                             color: Tokens.dim
                             font.family: Tokens.fontMono
-                            font.pixelSize: 13
+                            font.pixelSize: Tokens.textSmall
                         }
 
                         Rectangle {
@@ -239,7 +247,6 @@ Item {
                             anchors.bottom: parent.bottom
                             height: 1
                             color: Tokens.line
-                            opacity: 0.6
                         }
                     }
                 }
@@ -261,6 +268,7 @@ Item {
         }
 
         Loader {
+            id: sheet
             anchors.fill: parent
             active: root.current in root.files
             source: active ? Qt.resolvedUrl(root.files[root.current]) : ""
@@ -275,7 +283,7 @@ Item {
             DotText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Lang.welDoneTitle
-                font.pixelSize: 56
+                font.pixelSize: Tokens.dotLarge
             }
 
             Txt {
@@ -284,7 +292,7 @@ Item {
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
                 color: Tokens.dim
-                font.pixelSize: 15
+                font.pixelSize: Tokens.textLarge
                 text: root.asking ? Lang.welDoneApply : Lang.welDoneBody
             }
 
@@ -295,8 +303,6 @@ Item {
                 text: Machine.statusTitle
                 wrong: Machine.phase === "failed"
                 color: Tokens.ink
-                font.family: Tokens.fontSans
-                font.pixelSize: 14
             }
 
             Label {
@@ -308,6 +314,15 @@ Item {
         }
     }
 
+    // Where Preferences has it, under its close button.
+    Scroller {
+        target: sheet.item as Flickable
+        anchors.right: parent.right
+        anchors.rightMargin: 37
+        anchors.top: body.top
+        anchors.bottom: body.bottom
+    }
+
     Item {
         id: footer
         anchors.left: parent.left
@@ -316,22 +331,12 @@ Item {
         anchors.margins: 28
         height: 44
 
-        Row {
+        Steps {
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
-
-            Repeater {
-                model: root.steps.length
-
-                Rectangle {
-                    required property int index
-
-                    width: 6
-                    height: 6
-                    radius: 3
-                    color: index === root.step ? Tokens.ink : index < root.step ? Tokens.dim : Tokens.off
-                }
-            }
+            count: root.steps.length
+            current: root.step
+            clickable: !Machine.busy && !root.applied
+            onPicked: index => root.step = index
         }
 
         RowLayout {
@@ -342,7 +347,7 @@ Item {
             KeyButton {
                 visible: !root.last
                 text: Lang.welSkip
-                onClicked: Machine.endWelcome()
+                onClicked: root.skip()
             }
 
             KeyButton {

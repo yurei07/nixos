@@ -9,7 +9,7 @@ Surface {
 
     implicitWidth: Math.max(34, label.implicitWidth + 20)
     implicitHeight: 30
-    radius: 8
+    radius: Tokens.radiusControl
     color: Tokens.surface
     border.width: 1
     border.color: Tokens.line
@@ -19,6 +19,6 @@ Surface {
         anchors.centerIn: parent
         text: root.text
         color: Tokens.ink
-        font.pixelSize: 11
+        font.pixelSize: Tokens.textLabel
     }
 }

@@ -26,7 +26,7 @@ Item {
 
     Surface {
         anchors.fill: parent
-        radius: 14
+        radius: Tokens.radiusRow
         color: root.asking || root.current || hover.hovered ? Tokens.raised : "transparent"
         border.width: root.asking ? 1 : 0
         border.color: Tokens.interrupt
@@ -45,9 +45,9 @@ Item {
 
     Column {
         anchors.left: parent.left
-        anchors.leftMargin: 16
+        anchors.leftMargin: Tokens.rowPadding
         anchors.right: toggle.left
-        anchors.rightMargin: 16
+        anchors.rightMargin: Tokens.rowPadding
         y: (56 - height) / 2
         spacing: 3
 
@@ -55,7 +55,7 @@ Item {
             width: parent.width
             text: root.title
             color: root.on || root.asking ? Tokens.ink : Tokens.dim
-            font.pixelSize: 15
+            font.pixelSize: Tokens.textLarge
         }
 
         Txt {
@@ -63,14 +63,14 @@ Item {
             visible: text !== ""
             text: root.sub
             color: Tokens.muted
-            font.pixelSize: 12
+            font.pixelSize: Tokens.textCaption
         }
     }
 
     Toggle {
         id: toggle
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: Tokens.rowPadding
         y: (56 - height) / 2
         visible: !root.choice
         on: root.on
@@ -91,9 +91,9 @@ Item {
 
     Column {
         id: authorization
-        x: 16
+        x: Tokens.rowPadding
         y: 52
-        width: parent.width - 32
+        width: parent.width - 2 * Tokens.rowPadding
         spacing: 12
         bottomPadding: 16
         visible: root.asking
@@ -104,7 +104,7 @@ Item {
             color: Tokens.dim
             wrapMode: Text.Wrap
             elide: Text.ElideNone
-            font.pixelSize: 13
+            font.pixelSize: Tokens.textSmall
             lineHeight: 1.2
         }
 

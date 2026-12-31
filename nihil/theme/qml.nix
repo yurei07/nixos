@@ -18,10 +18,13 @@ in
 		    readonly property color raised: "#${t.palette.raised}"
 		    readonly property color line: "#${t.palette.line}"
 		    readonly property color off: "#${t.palette.off}"
+		    readonly property color faint: "#${t.palette.faint}"
 		    readonly property color muted: "#${t.palette.muted}"
 		    readonly property color dim: "#${t.palette.dim}"
+		    readonly property color code: "#${t.palette.code}"
 		    readonly property color ink: "#${t.palette.ink}"
 		    readonly property color interrupt: "#${t.palette.signal}"
+		    readonly property real scrim: ${toString t.scrim}
 
 		    readonly property string motto: "${t.motto}"
 
@@ -30,16 +33,39 @@ in
 		    readonly property string fontMono: "${t.fonts.mono}"
 		    readonly property string fontIcons: "${t.fonts.icons}"
 
+		    readonly property int textLabel: ${toString t.type.label}
+		    readonly property int textCaption: ${toString t.type.caption}
+		    readonly property int textSmall: ${toString t.type.small}
+		    readonly property int textBody: ${toString t.type.body}
+		    readonly property int textLarge: ${toString t.type.large}
+		    readonly property int textHeading: ${toString t.type.heading}
+		    readonly property int textDisplay: ${toString t.type.display}
+		    readonly property int dotSmall: ${toString t.dots.small}
+		    readonly property int dotTitle: ${toString t.dots.title}
+		    readonly property int dotLarge: ${toString t.dots.large}
+
 		    readonly property int frameThickness: ${toString t.frame.thickness}
 		    readonly property int barWidth: ${toString t.frame.bar}
 		    readonly property int frameRadius: ${toString t.frame.radius}
 		    readonly property int fillet: ${toString t.frame.fillet}
 		    readonly property int drawerRadius: ${toString t.frame.drawerRadius}
+		    readonly property int drawerPadding: ${toString t.frame.drawerPadding}
+		    readonly property int drawerPaddingTop: ${toString t.frame.drawerPaddingTop}
+		    readonly property int windowGap: ${toString t.windows.gapsOut}
+		    readonly property int windowRadius: ${toString t.windows.rounding}
+		    readonly property int radiusSmall: ${toString t.radius.small}
+		    readonly property int radiusControl: ${toString t.radius.control}
+		    readonly property int radiusRow: ${toString t.radius.row}
+		    readonly property int radiusCard: ${toString t.radius.card}
+		    readonly property int rowPadding: ${toString t.space.rowPadding}
+		    readonly property int fieldPadding: ${toString t.space.fieldPadding}
+		    readonly property int gridGap: ${toString t.space.gridGap}
 
 		    readonly property int animFast: ${toString t.motion.fast}
 		    readonly property int animNormal: ${toString t.motion.normal}
 		    readonly property int animDrawer: ${toString t.motion.drawer}
 		    readonly property int animSlow: ${toString t.motion.slow}
+		    readonly property int animPulse: ${toString t.motion.pulse}
 		}
 	'';
 

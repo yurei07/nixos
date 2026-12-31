@@ -76,7 +76,8 @@
   the browser with any picture, moving ones too (`docs/studio/`, the same numbers as
   `theme/dotmatrix.py`).
 - **Desktop widgets.** The clock and what plays; and, if you want them, the month with a dot
-  under each day that has something and what comes next, the network's rates,
+  under each day that has something and what comes next (with no calendar yet, Add a calendar
+  opens them in Preferences, Appearance), the network's rates,
   how the computer is (processor, memory, temperature and the system's disk, in rows of dots),
   the weather where you say (now, today's highest and lowest and the three days after, from
   [Open-Meteo](https://open-meteo.com), with no key; the place goes in Preferences, Appearance),

@@ -48,7 +48,7 @@ in
         {
             name = lib.mkOption
             {
-                type = lib.types.strMatching "[A-Za-z_][A-Za-z0-9_-]*";
+                type = lib.types.strMatching "[a-z_][a-z0-9_-]*";
                 default = get [ "user" "name" ] "nihil";
                 description = "The account of the person using this machine.";
             };

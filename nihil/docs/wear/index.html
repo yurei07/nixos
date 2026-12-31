@@ -13,14 +13,16 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="NIHIL for Wear OS">
-<meta property="og:description" content="A monochrome, dot-matrix launcher for Wear OS.">
+<meta property="og:description" content="The NIHIL language on the wrist: a watch face with the time in dots and light on the edge, a list grey until one is chosen, and the watch as a deck for your computer. Open source, no ads, no tracking.">
+<meta property="og:locale" content="en_GB">
 <meta property="og:url" content="https://nihilshell.com/wear/">
 <meta property="og:site_name" content="NIHIL">
 <meta property="og:image" content="https://nihilshell.com/assets/og-wear.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="NIHIL in dots, ex nihilo: a monochrome, dot-matrix launcher for Wear OS">
+<meta property="og:image:alt" content="NIHIL in dots, ex nihilo: a monochrome, dot-matrix watch face and deck for Wear OS">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://nihilshell.com/assets/og-wear.png">
 <link rel="preload" href="../assets/fonts/space-grotesk.woff" as="font" type="font/woff" crossorigin>
 <script>document.documentElement.classList.add("js", "staging");</script>
 <link rel="stylesheet" href="../assets/site.css">
@@ -130,7 +132,7 @@ html:not(.js) .say::before, html:not(.js) .say::after { display: none; }
         data-alt="NIHIL's watch face: the time in dots, the day under it, the battery as ten LEDs, and sixty LEDs round the edge.">
         <div class="wordmark" id="wordmark"><img src="nihil-logo-dark.svg" alt="NIHIL" width="320" height="90"></div>
         <p class="motto"><i>ex nihilo</i></p>
-        <h1>A <span class="nowrap">dot-matrix</span> launcher for Wear OS</h1>
+        <h1>A monochrome, <span class="nowrap">dot-matrix</span> watch face and deck for Wear OS</h1>
         <p>The time in dots, light on the edge, and the watch as a deck for your computer.</p>
         <div class="actions">
           <a class="key accent" href="#install">Install</a>
@@ -167,12 +169,14 @@ html:not(.js) .say::before, html:not(.js) .say::after { display: none; }
     <section class="block" id="privacy" aria-labelledby="privacy-title">
       <div class="prose">
         <h2 id="privacy-title">Nothing else</h2>
-        <p class="quiet">It talks to the computer it was paired with, on your own network, and to nothing else. Its token is sealed with a key that never leaves the Android Keystore.</p>
+        <p class="quiet">It talks to the computer it was paired with, on your own network or over Bluetooth, and to nothing else. Its token is sealed with a key that never leaves the Android Keystore.</p>
       </div>
       <dl class="rows">
         <div><dt>Internet</dt><dd>The deck: the computer it was paired with, and nothing else</dd></div>
         <div><dt>Network state</dt><dd>Which way the computer is: Bluetooth through the phone, or <span class="nowrap">Wi-Fi</span></dd></div>
         <div><dt>Change network state</dt><dd>Asking for <span class="nowrap">Wi-Fi</span> when Bluetooth doesn't reach the computer</dd></div>
+        <div><dt>Bluetooth scan</dt><dd>Finding the paired computer when no network reaches it, never where you are</dd></div>
+        <div><dt>Bluetooth connect</dt><dd>Opening a channel to it</dd></div>
         <div><dt>Notification access</dt><dd>The light on the edge, once round for each notification</dd></div>
         <div><dt>Accessibility</dt><dd>The same light over any screen, the face too</dd></div>
       </dl>

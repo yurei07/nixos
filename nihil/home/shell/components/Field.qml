@@ -36,7 +36,7 @@ Surface {
 
     implicitWidth: 300
     implicitHeight: 36
-    radius: 8
+    radius: Tokens.radiusControl
     color: Tokens.surface
     border.width: 1
     border.color: invalid ? Tokens.interrupt : input.activeFocus ? Tokens.muted : Tokens.line
@@ -47,14 +47,16 @@ Surface {
             target: input
         }
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.leftMargin: Tokens.fieldPadding
+        anchors.rightMargin: Tokens.fieldPadding
         background: null
         color: Tokens.ink
+        selectionColor: Tokens.ink
+        selectedTextColor: Tokens.black
         placeholderText: root.placeholder
         placeholderTextColor: Tokens.muted
         font.family: Tokens.fontMono
-        font.pixelSize: 13
+        font.pixelSize: Tokens.textSmall
         verticalAlignment: TextInput.AlignVCenter
         echoMode: root.password ? TextInput.Password : TextInput.Normal
         selectByMouse: true
@@ -64,6 +66,9 @@ Surface {
         }
         onAccepted: root.accepted()
         onEditingFinished: root.finished()
+        // A window's Escape, as Preferences' that closes it, comes before the field's own keys:
+        // a field that catches Escape claims it first, and its cancel is what Escape does.
+        Keys.onShortcutOverride: event => event.accepted = root.catchEscape && event.key === Qt.Key_Escape
         Keys.onEscapePressed: event => {
             root.escaped();
             event.accepted = root.catchEscape;

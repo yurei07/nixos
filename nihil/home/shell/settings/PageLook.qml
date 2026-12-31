@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Widgets
 import qs.theme
 import qs.config
 import qs.services
@@ -10,9 +11,33 @@ Flickable {
 
     readonly property string current: Machine.wallpaper !== "" ? Machine.wallpaper : Machine.get("wallpaper", "night")
 
+    // Opened at the calendars, the last thing in it: kept at the end as it comes in, until it's
+    // scrolled by hand, with the address ready.
+    property bool following: false
+
+    function reveal(): void {
+        if (Machine.section !== "calendars")
+            return;
+        Machine.section = "";
+        page.following = true;
+        page.toEnd();
+        address.grab();
+    }
+
+    function toEnd(): void { page.contentY = Math.max(0, page.contentHeight - page.height); }
+
     contentHeight: column.implicitHeight + 24
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    onContentHeightChanged: if (page.following) page.toEnd()
+    onHeightChanged: if (page.following) page.toEnd()
+    onMovementStarted: page.following = false
+    Component.onCompleted: page.reveal()
+
+    Connections {
+        target: Machine
+        function onSectionChanged(): void { page.reveal(); }
+    }
 
     ColumnLayout {
         id: column
@@ -20,7 +45,7 @@ Flickable {
         spacing: 16
 
         Heading {
-            title: Lang.cfgWallpaper
+            title: Lang.cfgLook
         }
 
         Flow {
@@ -39,20 +64,28 @@ Flickable {
                     spacing: 8
 
                     Surface {
+                        id: thumb
                         width: 208
                         height: 132
-                        radius: 12
+                        radius: Tokens.radiusCard
                         color: Tokens.surface
                         border.width: card.chosen ? 2 : 1
                         border.color: card.chosen ? Tokens.ink : (cardArea.containsMouse ? Tokens.muted : Tokens.line)
 
-                        Image {
+                        // The picture within the card's curve, as in the wallpapers' drawer.
+                        ClippingRectangle {
                             anchors.fill: parent
                             anchors.margins: 3
-                            source: "file://" + Config.wallpaperDir + "/" + card.modelData + "/" + Config.primaryOutput + ".png"
-                            sourceSize.width: 416
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
+                            radius: thumb.radius - 3
+                            color: "transparent"
+
+                            Image {
+                                anchors.fill: parent
+                                source: "file://" + Config.wallpaperDir + "/" + card.modelData + "/" + Config.primaryOutput + ".png"
+                                sourceSize.width: 416
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
                         }
 
                         MouseArea {
@@ -65,7 +98,7 @@ Flickable {
                     }
 
                     Label {
-                        text: Case.sentence(card.modelData.replace(/[-_]/g, " "))
+                        text: Machine.wallpaperName(card.modelData)
                         color: card.chosen ? Tokens.ink : Tokens.muted
                     }
                 }

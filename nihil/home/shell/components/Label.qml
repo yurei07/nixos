@@ -4,5 +4,5 @@ import qs.theme
 Txt {
     color: Tokens.muted
     font.family: Tokens.fontMono
-    font.pixelSize: 11
+    font.pixelSize: Tokens.textLabel
 }
