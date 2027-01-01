@@ -534,6 +534,7 @@ in
 				(bindWith "XF86AudioPrev" (exec "playerctl previous") { locked = true; })
 
 				(bindWith "SUPER + mouse:272" "hl.dsp.window.drag()" { drag = true; })
+                (bindWith "SUPER + mouse:273" "hl.dsp.window.resize()" { mouse = true; })
 
 				(bindWith "switch:on:Lid Switch" lidClose { locked = true; })
 				(bindWith "switch:off:Lid Switch" lidOpen { locked = true; })

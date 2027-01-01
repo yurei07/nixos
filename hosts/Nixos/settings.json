@@ -16,13 +16,13 @@
     "model": ""
   },
   "outputs": {
-    "eDP-1": {
+    "eDP-2": {
       "width": 2560,
       "height": 1600,
       "scale": 1.33,
       "position": "480x1440"
     },
-    "DP-2": {
+    "DP-1": {
       "width": 2560,
       "height": 1440,
       "scale": 1,
@@ -33,8 +33,8 @@
   },
   "wallpaper": "night",
   "nilo": {
-    "enable": false,
-    "acceleration": "cpu",
+    "enable": true,
+    "acceleration": "cuda",
     "integratedGpu": false
   },
   "binds": {
@@ -56,7 +56,7 @@
     "toSpecial": "SUPER + SHIFT + Escape",
     "nextWorkspace": "SUPER + Tab",
     "overview": "SUPER + A",
-    "screenshot": "PRINT",
+    "screenshot": "SUPER + SHIFT + S",
     "snip": "XF86SelectiveScreenshot"
   },
   "gestures": {
@@ -84,5 +84,5 @@
     }
   ],
   "fingerprint": false,
-  "ssh": false
+  "ssh": true
 }
